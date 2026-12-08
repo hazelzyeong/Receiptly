@@ -60,6 +60,20 @@
     </div>
   </dialog>
 
+  <dialog class="tutorial-dialog" id="tutorial-dialog" aria-labelledby="tutorial-title" aria-describedby="tutorial-instructions">
+    <div class="tutorial-content">
+      <p class="tutorial-intro">Read these steps, then press Finish to try them out.</p>
+      <p class="eyebrow" id="tutorial-step-count"></p>
+      <h2 id="tutorial-title"></h2>
+      <p id="tutorial-instructions"></p>
+      <div class="tutorial-actions">
+        <button class="text-button" id="tutorial-back" type="button">Back</button>
+        <button class="primary-button" id="tutorial-next" type="button">Next</button>
+      </div>
+      <button class="text-button tutorial-skip" id="tutorial-skip" type="button">Skip tutorial</button>
+    </div>
+  </dialog>
+
   <main class="app">
     <header>
       <p class="eyebrow">MY MONEY</p>
@@ -71,15 +85,15 @@
       <div class="budget-spending-column">
         <section class="card budget-card" aria-labelledby="budget-title">
           <div class="section-heading">
-            <h2 id="budget-title">Weekly budget</h2>
+            <h2 id="budget-title">Monthly budget</h2>
             <button class="text-button" id="edit-budget" type="button">Edit</button>
           </div>
 
           <form id="budget-form" class="budget-form" hidden>
-            <label for="budget-input">Budget amount ($)</label>
+            <label for="budget-input">Monthly budget amount ($)</label>
             <div class="input-row">
               <input id="budget-input" type="number" min="0" step="0.01" placeholder="100">
-              <button class="primary-button" type="submit">Set budget</button>
+              <button class="primary-button" type="submit">Set monthly budget</button>
             </div>
           </form>
 
@@ -87,7 +101,7 @@
             <strong id="budget-left">$0.00 left</strong>
             <span id="budget-total">of $0.00</span>
           </div>
-          <div class="progress-track" role="progressbar" aria-label="Budget left" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div class="progress-track" role="progressbar" aria-label="Monthly budget left" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
             <div class="progress-fill budget-fill" id="budget-fill"></div>
           </div>
         </section>
@@ -114,7 +128,7 @@
             </div>
             <div class="field amount-field">
               <label for="amount-input">Amount ($)</label>
-              <input id="amount-input" type="number" min="1" step="1" placeholder="4.00" required>
+              <input id="amount-input" type="number" min="0.01" step="0.01" placeholder="4.25" required>
             </div>
             <div class="field">
               <label for="type-input">Type</label>
@@ -150,9 +164,9 @@
 
       <div class="chart-goal-column">
         <section class="card chart-card" aria-labelledby="chart-title">
-          <h2 id="chart-title">Budget breakdown</h2>
+          <h2 id="chart-title">Monthly budget breakdown</h2>
           <div class="chart-layout">
-            <div class="budget-chart" id="budget-chart" role="img" aria-label="Set a budget to see the breakdown"></div>
+            <div class="budget-chart" id="budget-chart" role="img" aria-label="Set a monthly budget to see the breakdown"></div>
             <ul class="chart-legend">
               <li>
                 <span class="legend-swatch spent-swatch" aria-hidden="true"></span>
@@ -170,28 +184,28 @@
               </li>
             </ul>
           </div>
-          <p class="chart-message" id="chart-message">Set a budget to see percentages.</p>
+          <p class="chart-message" id="chart-message">Set a monthly budget to see percentages.</p>
         </section>
 
         <section class="card goal-card" id="goal-card" aria-labelledby="goal-title">
           <div class="section-heading">
-            <h2 id="goal-title">Weekly spending goal</h2>
+            <h2 id="goal-title">Weekly spending limit</h2>
             <button class="text-button" id="edit-goal" type="button">Edit</button>
           </div>
 
           <form id="goal-form" class="budget-form" hidden>
-            <label for="goal-input">Weekly spending goal ($)</label>
+            <label for="goal-input">Weekly spending limit ($)</label>
             <div class="input-row">
               <input id="goal-input" type="number" min="0" step="0.01" placeholder="20">
-              <button class="primary-button" type="submit">Set goal</button>
+              <button class="primary-button" type="submit">Save limit</button>
             </div>
           </form>
 
           <div class="money-line">
             <strong id="goal-spent">$0.00 spent</strong>
-            <span id="goal-status" role="status" aria-live="polite">Set a goal to begin</span>
+            <span id="goal-status" role="status" aria-live="polite">Set a weekly spending limit to begin</span>
           </div>
-          <div class="progress-track goal-track" role="progressbar" aria-label="Weekly spending goal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div class="progress-track goal-track" role="progressbar" aria-label="Weekly spending limit" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
             <div class="progress-fill goal-fill" id="goal-fill"></div>
           </div>
         </section>

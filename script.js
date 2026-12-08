@@ -1,4 +1,5 @@
 const STORAGE_KEY = "receiptly-budget-data";
+const TUTORIAL_STORAGE_KEY = "receiptly-tutorial-completed";
 const MAX_PROFILE_PICTURE_SIZE = 1024 * 1024;
 const BACKGROUND_DESIGNS = ["soft-blue", "sunset", "lavender", "mint"];
 
@@ -55,6 +56,28 @@ const warningDialog = document.querySelector("#warning-dialog");
 const warningSidebarButton = document.querySelector("#warning-sidebar-button");
 const warningSidebarSummary = document.querySelector("#warning-sidebar-summary");
 const warningPopupMessage = document.querySelector("#warning-popup-message");
+const tutorialDialog = document.querySelector("#tutorial-dialog");
+const tutorialStepCount = document.querySelector("#tutorial-step-count");
+const tutorialTitle = document.querySelector("#tutorial-title");
+const tutorialInstructions = document.querySelector("#tutorial-instructions");
+const tutorialBackButton = document.querySelector("#tutorial-back");
+const tutorialNextButton = document.querySelector("#tutorial-next");
+
+const tutorialSteps = [
+  {
+    title: "Set your monthly budget",
+    instructions: "Press Edit next to Monthly budget. Enter how much you can spend this month, then press Set monthly budget."
+  },
+  {
+    title: "Add something you bought",
+    instructions: "Fill in Item and Amount, choose Want or Need, and check the Date. Press the + button to add it to your spending list."
+  },
+  {
+    title: "Set a weekly spending limit",
+    instructions: "Press Edit next to Weekly spending limit. Enter your limit and press Save limit. This step is optional."
+  }
+];
+let currentTutorialStep = 0;
 
 function loadData() {
   const saved = localStorage.getItem(STORAGE_KEY);
@@ -111,11 +134,23 @@ function formatSpendingDate(date) {
   });
 }
 
+function spendingForCurrentMonth() {
+  const currentMonth = todayAsDateInputValue().slice(0, 7);
+  return data.spending.reduce((total, item) => {
+    if (typeof item.date !== "string" || !item.date.startsWith(currentMonth)) {
+      return total;
+    }
+
+    return total + Number(item.amount);
+  }, 0);
+}
+
 function render() {
   document.body.dataset.background = data.background;
   backgroundSelect.value = data.background;
   const spent = data.spending.reduce((total, item) => total + Number(item.amount), 0);
-  const left = Math.max(0, data.budget - spent);
+  const monthlySpent = spendingForCurrentMonth();
+  const left = Math.max(0, data.budget - monthlySpent);
   const budgetPercent = data.budget > 0 ? clampPercent((left / data.budget) * 100) : 0;
 
   budgetLeft.textContent = `${money(left)} left`;
@@ -123,12 +158,12 @@ function render() {
   budgetFill.style.width = `${budgetPercent}%`;
   budgetProgress.setAttribute("aria-valuenow", String(Math.round(budgetPercent)));
   budgetFill.style.background = left === 0 && data.budget > 0 ? "#d75a5a" : "var(--yellow)";
-  renderBudgetChart(spent, left);
+  renderBudgetChart(monthlySpent, left);
 
   renderDailyLimit();
   renderSpending();
   renderGoal(spent);
-  updateWarningPopup(spent);
+  updateWarningPopup(spent, monthlySpent);
   renderProfile();
   saveData();
 }
@@ -153,14 +188,14 @@ function renderBudgetChart(spent, left) {
   budgetChart.setAttribute(
     "aria-label",
     hasBudget
-      ? `Budget breakdown: spent ${money(spent)}, ${Math.round(spentSlicePercent)}%; remaining ${money(left)}, ${Math.round(remainingSlicePercent)}%.`
-      : "Set a budget to see the breakdown."
+      ? `Monthly budget breakdown: spent ${money(spent)}, ${Math.round(spentSlicePercent)}%; remaining ${money(left)}, ${Math.round(remainingSlicePercent)}%.`
+      : "Set a monthly budget to see the breakdown."
   );
   spentValue.textContent = money(spent);
   remainingValue.textContent = money(left);
   spentPercent.textContent = hasBudget ? `${Math.round(spentSlicePercent)}%` : "—";
   remainingPercent.textContent = hasBudget ? `${Math.round(remainingSlicePercent)}%` : "—";
-  chartMessage.textContent = hasBudget ? "" : "Set a budget to see percentages.";
+  chartMessage.textContent = hasBudget ? "" : "Set a monthly budget to see percentages.";
 }
 
 function renderDailyLimit() {
@@ -171,7 +206,7 @@ function renderDailyLimit() {
     : "No daily spending limit set.";
 }
 
-function updateWarningPopup(spent) {
+function updateWarningPopup(spent, monthlySpent) {
   const warnings = new Map();
   const dailyTotals = new Map();
 
@@ -198,12 +233,22 @@ function updateWarningPopup(spent) {
     });
   }
 
+  if (data.budget > 0) {
+    const overBy = (Math.round(monthlySpent * 100) - Math.round(data.budget * 100)) / 100;
+    if (overBy > 0) {
+      warnings.set("monthly-budget", {
+        message: `Monthly spending is ${money(overBy)} over your budget.`,
+        summary: `Monthly budget exceeded by ${money(overBy)}.`
+      });
+    }
+  }
+
   if (data.goal > 0) {
     const overBy = (Math.round(spent * 100) - Math.round(data.goal * 100)) / 100;
     if (overBy > 0) {
       warnings.set("weekly-goal", {
-        message: `Weekly spending is ${money(overBy)} over the goal.`,
-        summary: `Weekly goal exceeded by ${money(overBy)}.`
+        message: `Weekly spending is ${money(overBy)} over the limit.`,
+        summary: `Weekly limit exceeded by ${money(overBy)}.`
       });
     }
   }
@@ -379,7 +424,7 @@ spendingList.addEventListener("click", (event) => {
 function renderGoal(spent) {
   if (data.goal <= 0) {
     goalSpent.textContent = `${money(spent)} spent`;
-    goalStatus.textContent = "Set a weekly spending goal to begin";
+    goalStatus.textContent = "Set a weekly spending limit to begin";
     goalFill.style.width = "0%";
     goalProgress.setAttribute("aria-valuenow", "0");
     goalCard.classList.remove("fulfilled");
@@ -395,15 +440,61 @@ function renderGoal(spent) {
 
   goalSpent.textContent = `${money(spent)} spent`;
   goalStatus.textContent = exceeded
-    ? `Warning: spent ${money(spent)}, which is ${money((spentCents - goalCents) / 100)} over your ${money(data.goal)} goal.`
+    ? `Warning: spent ${money(spent)}, which is ${money((spentCents - goalCents) / 100)} over your ${money(data.goal)} limit.`
     : reached
-      ? `Goal reached: ${money(data.goal)}.`
-      : `Goal: ${money(data.goal)} · ${money(data.goal - spent)} left`;
+      ? `Limit reached: ${money(data.goal)}.`
+      : `Limit: ${money(data.goal)} · ${money(data.goal - spent)} left`;
   goalFill.style.width = `${goalPercent}%`;
   goalProgress.setAttribute("aria-valuenow", String(Math.round(goalPercent)));
   goalCard.classList.toggle("fulfilled", reached);
   goalCard.classList.toggle("goal-exceeded", exceeded);
 }
+
+function showTutorialStep() {
+  const step = tutorialSteps[currentTutorialStep];
+  tutorialStepCount.textContent = `Step ${currentTutorialStep + 1} of ${tutorialSteps.length}`;
+  tutorialTitle.textContent = step.title;
+  tutorialInstructions.textContent = step.instructions;
+  tutorialBackButton.disabled = currentTutorialStep === 0;
+  tutorialNextButton.textContent = currentTutorialStep === tutorialSteps.length - 1 ? "Finish" : "Next";
+}
+
+function completeTutorial() {
+  localStorage.setItem(TUTORIAL_STORAGE_KEY, "true");
+  tutorialDialog.close();
+}
+
+function startTutorialIfNeeded() {
+  if (localStorage.getItem(TUTORIAL_STORAGE_KEY) === "true") {
+    return;
+  }
+
+  showTutorialStep();
+  tutorialDialog.showModal();
+}
+
+tutorialBackButton.addEventListener("click", () => {
+  if (currentTutorialStep > 0) {
+    currentTutorialStep -= 1;
+    showTutorialStep();
+  }
+});
+
+tutorialNextButton.addEventListener("click", () => {
+  if (currentTutorialStep === tutorialSteps.length - 1) {
+    completeTutorial();
+    return;
+  }
+
+  currentTutorialStep += 1;
+  showTutorialStep();
+});
+
+document.querySelector("#tutorial-skip").addEventListener("click", completeTutorial);
+tutorialDialog.addEventListener("cancel", (event) => {
+  event.preventDefault();
+  completeTutorial();
+});
 
 document.querySelector("#close-warning-popup").addEventListener("click", () => {
   warningDialog.close();
@@ -581,3 +672,4 @@ currentDate.textContent = new Date().toLocaleDateString(undefined, {
   day: "numeric",
   year: "numeric"
 });
+startTutorialIfNeeded();
