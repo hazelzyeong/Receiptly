@@ -9,9 +9,6 @@
   --want-text: #775600;
   --need-bg: #dceee7;
   --need-text: #1e7455;
-  --success-bg: #effaf5;
-  --goal-over-bg: #fff8e8;
-  --goal-over-border: #e0a12f;
   --background: #eef3f8;
   --card: #ffffff;
   --text: #24384f;
@@ -45,9 +42,6 @@ body[data-background="soft-blue"] {
   --want-text: #775600;
   --need-bg: #dceee7;
   --need-text: #1e7455;
-  --success-bg: #effaf5;
-  --goal-over-bg: #fff8e8;
-  --goal-over-border: #e0a12f;
   --background: #eef3f8;
   --card: #ffffff;
   --text: #24384f;
@@ -70,9 +64,6 @@ body[data-background="sunset"] {
   --want-text: #8a4d2e;
   --need-bg: #e6f0df;
   --need-text: #4c6842;
-  --success-bg: #eef6e9;
-  --goal-over-bg: #fff0e5;
-  --goal-over-border: #cf8055;
   --background: #fff4ed;
   --card: #fffdfa;
   --text: #51413c;
@@ -95,9 +86,6 @@ body[data-background="lavender"] {
   --want-text: #5e4d91;
   --need-bg: #e0f1e8;
   --need-text: #3e7056;
-  --success-bg: #eff8f2;
-  --goal-over-bg: #f8eef9;
-  --goal-over-border: #9a78b5;
   --background: #f5f1fb;
   --card: #fffefe;
   --text: #403b52;
@@ -120,9 +108,6 @@ body[data-background="mint"] {
   --want-text: #776020;
   --need-bg: #dff1e3;
   --need-text: #3d704d;
-  --success-bg: #effaf0;
-  --goal-over-bg: #fff6e3;
-  --goal-over-border: #c49235;
   --background: #eff8f1;
   --card: #fbfffb;
   --text: #2e4639;
@@ -202,16 +187,32 @@ body[data-background="mint"] {
   position: relative;
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 48px;
+  width: 88px;
+  height: 88px;
   overflow: hidden;
   border: 2px solid rgba(255, 255, 255, 0.75);
   border-radius: 50%;
   background: var(--yellow);
   color: var(--navy);
-  font-size: 20px;
+  font-size: 34px;
   font-weight: 800;
   cursor: pointer;
+}
+
+.profile-summary {
+  display: grid;
+  justify-items: center;
+  gap: 9px;
+  max-width: 100%;
+}
+
+.profile-name-label {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 800;
+  text-align: center;
 }
 
 .appearance-setting {
@@ -365,7 +366,7 @@ body[data-background="mint"] {
   min-width: 0;
 }
 
-.chart-goal-column {
+.chart-savings-column {
   display: grid;
   align-content: start;
   min-width: 0;
@@ -476,7 +477,7 @@ h1 {
 .current-date {
   margin-bottom: 0;
   color: var(--muted);
-  font-size: 14px;
+  font-size: 18px;
 }
 
 h2 {
@@ -647,7 +648,8 @@ button:focus-visible {
 
 table {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0 5px;
   table-layout: fixed;
 }
 
@@ -662,6 +664,21 @@ td {
 th {
   color: var(--muted);
   font-size: 13px;
+}
+
+thead th {
+  border-bottom: 0;
+  background: rgba(47, 103, 177, 0.08);
+  color: var(--navy);
+  font-weight: 800;
+}
+
+thead th:first-child {
+  border-radius: 9px 0 0 9px;
+}
+
+thead th:last-child {
+  border-radius: 0 9px 9px 0;
 }
 
 th:first-child,
@@ -681,6 +698,19 @@ td:first-child {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+.spending-entry td {
+  border-bottom: 0;
+  background: rgba(47, 103, 177, 0.035);
+}
+
+.spending-entry td:first-child {
+  border-radius: 9px 0 0 9px;
+}
+
+.spending-entry td:last-child {
+  border-radius: 0 9px 9px 0;
 }
 
 .spending-details {
@@ -737,6 +767,13 @@ td:first-child {
   font-size: 14px;
 }
 
+.spending-date,
+.date-field label,
+input[type="date"] {
+  font-size: 18px;
+  font-weight: 800;
+}
+
 .daily-summary th span,
 .daily-summary th strong {
   display: block;
@@ -756,39 +793,12 @@ td:first-child {
   font-weight: 800;
 }
 
-.goal-card.fulfilled {
-  border: 2px solid var(--green);
-  background: var(--success-bg);
-  box-shadow: 0 6px 20px rgba(43, 155, 114, 0.18);
-}
-
-.goal-card.goal-exceeded {
-  border-color: var(--goal-over-border);
-  background: var(--goal-over-bg);
-  box-shadow: 0 6px 20px rgba(224, 161, 47, 0.16);
-}
-
-.goal-track {
+.savings-track {
   height: 14px;
 }
 
-.goal-fill {
-  background: var(--blue);
-}
-
-.goal-card.fulfilled .goal-fill {
+.saved-fill {
   background: var(--green);
-}
-
-.goal-card.fulfilled #goal-status {
-  color: var(--green);
-  font-weight: 800;
-}
-
-.goal-card.goal-exceeded #goal-status {
-  color: #a13d3d;
-  font-weight: 800;
-  font-size: 16px;
 }
 
 .tutorial-dialog {
@@ -871,9 +881,21 @@ td:first-child {
     gap: 0;
   }
 
+  .profile-summary {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+
   .profile-button {
-    width: 42px;
-    height: 42px;
+    width: 54px;
+    height: 54px;
+    font-size: 22px;
+  }
+
+  .profile-name-label {
+    max-width: 110px;
+    font-size: 14px;
   }
 
   .app {

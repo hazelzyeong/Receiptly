@@ -9,10 +9,13 @@
 </head>
 <body>
   <aside class="sidebar" aria-label="Profile">
-    <button class="profile-button" id="profile-button" type="button" aria-label="Edit profile for Alex">
-      <img class="profile-picture" id="profile-picture" alt="" hidden>
-      <span id="profile-initial" aria-hidden="true">A</span>
-    </button>
+    <div class="profile-summary">
+      <button class="profile-button" id="profile-button" type="button" aria-label="Edit your profile">
+        <img class="profile-picture" id="profile-picture" alt="" hidden>
+        <span id="profile-initial" aria-hidden="true">A</span>
+      </button>
+      <span class="profile-name-label" id="profile-name-display">You</span>
+    </div>
     <button class="warning-sidebar-button" id="warning-sidebar-button" type="button" aria-label="Open active budget warnings" hidden>
       <span class="warning-sidebar-icon" aria-hidden="true">!</span>
       <span class="warning-sidebar-copy">
@@ -148,8 +151,8 @@
             <table>
               <thead>
                 <tr>
-                  <th scope="col">Spent on</th>
-                  <th scope="col">Want / Need</th>
+                  <th scope="col">Item &amp; amount</th>
+                  <th scope="col">Type</th>
                 </tr>
               </thead>
               <tbody id="spending-list">
@@ -162,7 +165,7 @@
         </section>
       </div>
 
-      <div class="chart-goal-column">
+      <div class="chart-savings-column">
         <section class="card chart-card" aria-labelledby="chart-title">
           <h2 id="chart-title">Monthly budget breakdown</h2>
           <div class="chart-layout">
@@ -187,26 +190,16 @@
           <p class="chart-message" id="chart-message">Set a monthly budget to see percentages.</p>
         </section>
 
-        <section class="card goal-card" id="goal-card" aria-labelledby="goal-title">
+        <section class="card savings-card" aria-labelledby="savings-title">
           <div class="section-heading">
-            <h2 id="goal-title">Weekly spending limit</h2>
-            <button class="text-button" id="edit-goal" type="button">Edit</button>
+            <h2 id="savings-title">Saved so far</h2>
           </div>
-
-          <form id="goal-form" class="budget-form" hidden>
-            <label for="goal-input">Weekly spending limit ($)</label>
-            <div class="input-row">
-              <input id="goal-input" type="number" min="0" step="0.01" placeholder="20">
-              <button class="primary-button" type="submit">Save limit</button>
-            </div>
-          </form>
-
           <div class="money-line">
-            <strong id="goal-spent">$0.00 spent</strong>
-            <span id="goal-status" role="status" aria-live="polite">Set a weekly spending limit to begin</span>
+            <strong id="saved-amount">$0.00</strong>
+            <span id="saved-description" role="status" aria-live="polite">Set a monthly budget to track savings.</span>
           </div>
-          <div class="progress-track goal-track" role="progressbar" aria-label="Weekly spending limit" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-            <div class="progress-fill goal-fill" id="goal-fill"></div>
+          <div class="progress-track savings-track" id="saved-progress" role="progressbar" aria-label="Monthly budget saved" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div class="progress-fill saved-fill" id="saved-fill"></div>
           </div>
         </section>
       </div>

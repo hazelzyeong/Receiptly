@@ -41,14 +41,11 @@ const currentDate = document.querySelector("#current-date");
 const backgroundSelect = document.querySelector("#background-select");
 const spendingList = document.querySelector("#spending-list");
 
-const goalForm = document.querySelector("#goal-form");
-const goalInput = document.querySelector("#goal-input");
-const editGoalButton = document.querySelector("#edit-goal");
-const goalSpent = document.querySelector("#goal-spent");
-const goalStatus = document.querySelector("#goal-status");
-const goalFill = document.querySelector("#goal-fill");
-const goalProgress = goalFill.parentElement;
-const goalCard = document.querySelector("#goal-card");
+const profileNameDisplay = document.querySelector("#profile-name-display");
+const savedAmount = document.querySelector("#saved-amount");
+const savedDescription = document.querySelector("#saved-description");
+const savedFill = document.querySelector("#saved-fill");
+const savedProgress = document.querySelector("#saved-progress");
 
 let data = loadData();
 let activeWarnings = new Set();
@@ -73,8 +70,12 @@ const tutorialSteps = [
     instructions: "Fill in Item and Amount, choose Want or Need, and check the Date. Press the + button to add it to your spending list."
   },
   {
-    title: "Set a weekly spending limit",
-    instructions: "Press Edit next to Weekly spending limit. Enter your limit and press Save limit. This step is optional."
+    title: "Check how much you've saved",
+    instructions: "Saved so far updates automatically using your monthly budget and spending this month."
+  },
+  {
+    title: "Edit your profile (optional)",
+    instructions: "Press your profile picture in the sidebar to change your name or choose a profile picture."
   }
 ];
 let currentTutorialStep = 0;
@@ -83,26 +84,27 @@ function loadData() {
   const saved = localStorage.getItem(STORAGE_KEY);
 
   if (!saved) {
-    return { budget: 0, goal: 0, dailyLimit: 0, background: "soft-blue", spending: [], profile: { name: "Alex", picture: "" } };
+    return { budget: 0, dailyLimit: 0, background: "soft-blue", spending: [], profile: { name: "You", picture: "", nameCustomized: false } };
   }
 
   try {
     const parsed = JSON.parse(saved);
     return {
       budget: Number(parsed.budget) || 0,
-      goal: Number(parsed.goal) || 0,
       dailyLimit: Number(parsed.dailyLimit) || 0,
       background: BACKGROUND_DESIGNS.includes(parsed.background) ? parsed.background : "soft-blue",
       spending: Array.isArray(parsed.spending) ? parsed.spending : [],
       profile: {
         name: typeof parsed.profile?.name === "string" && parsed.profile.name.trim()
+          && (parsed.profile.name !== "Alex" || parsed.profile.nameCustomized === true)
           ? parsed.profile.name
-          : "Alex",
-        picture: typeof parsed.profile?.picture === "string" ? parsed.profile.picture : ""
+          : "You",
+        picture: typeof parsed.profile?.picture === "string" ? parsed.profile.picture : "",
+        nameCustomized: parsed.profile?.nameCustomized === true
       }
     };
   } catch (error) {
-    return { budget: 0, goal: 0, dailyLimit: 0, background: "soft-blue", spending: [], profile: { name: "Alex", picture: "" } };
+    return { budget: 0, dailyLimit: 0, background: "soft-blue", spending: [], profile: { name: "You", picture: "", nameCustomized: false } };
   }
 }
 
@@ -148,7 +150,6 @@ function spendingForCurrentMonth() {
 function render() {
   document.body.dataset.background = data.background;
   backgroundSelect.value = data.background;
-  const spent = data.spending.reduce((total, item) => total + Number(item.amount), 0);
   const monthlySpent = spendingForCurrentMonth();
   const left = Math.max(0, data.budget - monthlySpent);
   const budgetPercent = data.budget > 0 ? clampPercent((left / data.budget) * 100) : 0;
@@ -162,8 +163,8 @@ function render() {
 
   renderDailyLimit();
   renderSpending();
-  renderGoal(spent);
-  updateWarningPopup(spent, monthlySpent);
+  renderSavings(left);
+  updateWarningPopup(monthlySpent);
   renderProfile();
   saveData();
 }
@@ -206,7 +207,7 @@ function renderDailyLimit() {
     : "No daily spending limit set.";
 }
 
-function updateWarningPopup(spent, monthlySpent) {
+function updateWarningPopup(monthlySpent) {
   const warnings = new Map();
   const dailyTotals = new Map();
 
@@ -239,16 +240,6 @@ function updateWarningPopup(spent, monthlySpent) {
       warnings.set("monthly-budget", {
         message: `Monthly spending is ${money(overBy)} over your budget.`,
         summary: `Monthly budget exceeded by ${money(overBy)}.`
-      });
-    }
-  }
-
-  if (data.goal > 0) {
-    const overBy = (Math.round(spent * 100) - Math.round(data.goal * 100)) / 100;
-    if (overBy > 0) {
-      warnings.set("weekly-goal", {
-        message: `Weekly spending is ${money(overBy)} over the limit.`,
-        summary: `Weekly limit exceeded by ${money(overBy)}.`
       });
     }
   }
@@ -291,8 +282,9 @@ function updateWarningPopup(spent, monthlySpent) {
 }
 
 function renderProfile() {
-  const name = data.profile.name.trim() || "Alex";
-  profileButton.setAttribute("aria-label", `Edit profile for ${name}`);
+  const name = data.profile.name.trim() || "You";
+  profileButton.setAttribute("aria-label", "Edit your profile");
+  profileNameDisplay.textContent = name;
   profileInitial.textContent = name.charAt(0).toUpperCase();
   profilePicture.hidden = !data.profile.picture;
 
@@ -356,6 +348,7 @@ function renderSpending() {
     summaryCell.scope = "row";
     summaryCell.colSpan = 2;
     const dateLabel = document.createElement("span");
+    dateLabel.className = "spending-date";
     dateLabel.textContent = date ? formatSpendingDate(date) : "Date not set";
     const totalLabel = document.createElement("strong");
     totalLabel.textContent = `Daily total: ${money(dailyTotal)}`;
@@ -372,6 +365,7 @@ function renderSpending() {
 
     entries.forEach(({ item, index }) => {
       const row = document.createElement("tr");
+      row.className = "spending-entry";
 
       const itemCell = document.createElement("td");
       const itemContent = document.createElement("div");
@@ -421,33 +415,14 @@ spendingList.addEventListener("click", (event) => {
   render();
 });
 
-function renderGoal(spent) {
-  if (data.goal <= 0) {
-    goalSpent.textContent = `${money(spent)} spent`;
-    goalStatus.textContent = "Set a weekly spending limit to begin";
-    goalFill.style.width = "0%";
-    goalProgress.setAttribute("aria-valuenow", "0");
-    goalCard.classList.remove("fulfilled");
-    goalCard.classList.remove("goal-exceeded");
-    return;
-  }
-
-  const spentCents = Math.round(spent * 100);
-  const goalCents = Math.round(data.goal * 100);
-  const goalPercent = clampPercent((spentCents / goalCents) * 100);
-  const reached = spentCents === goalCents;
-  const exceeded = spentCents > goalCents;
-
-  goalSpent.textContent = `${money(spent)} spent`;
-  goalStatus.textContent = exceeded
-    ? `Warning: spent ${money(spent)}, which is ${money((spentCents - goalCents) / 100)} over your ${money(data.goal)} limit.`
-    : reached
-      ? `Limit reached: ${money(data.goal)}.`
-      : `Limit: ${money(data.goal)} · ${money(data.goal - spent)} left`;
-  goalFill.style.width = `${goalPercent}%`;
-  goalProgress.setAttribute("aria-valuenow", String(Math.round(goalPercent)));
-  goalCard.classList.toggle("fulfilled", reached);
-  goalCard.classList.toggle("goal-exceeded", exceeded);
+function renderSavings(amount) {
+  const savedPercent = data.budget > 0 ? clampPercent((amount / data.budget) * 100) : 0;
+  savedAmount.textContent = money(amount);
+  savedDescription.textContent = data.budget > 0
+    ? "Based on this month's budget and spending."
+    : "Set a monthly budget to track savings.";
+  savedFill.style.width = `${savedPercent}%`;
+  savedProgress.setAttribute("aria-valuenow", String(Math.round(savedPercent)));
 }
 
 function showTutorialStep() {
@@ -572,27 +547,6 @@ spendingForm.addEventListener("submit", (event) => {
   render();
 });
 
-editGoalButton.addEventListener("click", () => {
-  goalForm.hidden = !goalForm.hidden;
-  if (!goalForm.hidden) {
-    goalInput.value = data.goal || "";
-    goalInput.focus();
-  }
-});
-
-goalForm.addEventListener("submit", (event) => {
-  event.preventDefault();
-  const goal = Number(goalInput.value);
-
-  if (!Number.isFinite(goal) || goal < 0) {
-    return;
-  }
-
-  data.goal = goal;
-  goalForm.hidden = true;
-  render();
-});
-
 profileButton.addEventListener("click", () => {
   profileNameInput.value = data.profile.name;
   profilePictureInput.value = "";
@@ -650,7 +604,7 @@ profileForm.addEventListener("submit", async (event) => {
   }
 
   const previousProfile = data.profile;
-  data.profile = { name, picture };
+  data.profile = { name, picture, nameCustomized: true };
 
   try {
     saveData();
