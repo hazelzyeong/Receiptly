@@ -1,5 +1,5 @@
 const STORAGE_KEY = "receiptly-budget-data";
-const TUTORIAL_STORAGE_KEY = "receiptly-tutorial-completed";
+const TUTORIAL_STORAGE_KEY = "receiptly-tutorial-completed-v2";
 const MAX_PROFILE_PICTURE_SIZE = 1024 * 1024;
 const BACKGROUND_DESIGNS = ["soft-blue", "sunset", "lavender", "mint"];
 const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -61,6 +61,7 @@ const tutorialDialog = document.querySelector("#tutorial-dialog");
 const tutorialStepCount = document.querySelector("#tutorial-step-count");
 const tutorialTitle = document.querySelector("#tutorial-title");
 const tutorialInstructions = document.querySelector("#tutorial-instructions");
+const openTutorialButton = document.querySelector("#open-tutorial");
 const tutorialBackButton = document.querySelector("#tutorial-back");
 const tutorialNextButton = document.querySelector("#tutorial-next");
 
@@ -547,9 +548,16 @@ function startTutorialIfNeeded() {
     return;
   }
 
+  currentTutorialStep = 0;
   showTutorialStep();
   tutorialDialog.showModal();
 }
+
+openTutorialButton.addEventListener("click", () => {
+  currentTutorialStep = 0;
+  showTutorialStep();
+  tutorialDialog.showModal();
+});
 
 tutorialBackButton.addEventListener("click", () => {
   if (currentTutorialStep > 0) {
