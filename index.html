@@ -13,6 +13,22 @@
       <img class="profile-picture" id="profile-picture" alt="" hidden>
       <span id="profile-initial" aria-hidden="true">A</span>
     </button>
+    <button class="warning-sidebar-button" id="warning-sidebar-button" type="button" aria-label="Open active budget warnings" hidden>
+      <span class="warning-sidebar-icon" aria-hidden="true">!</span>
+      <span class="warning-sidebar-copy">
+        <strong>Warnings</strong>
+        <span class="warning-sidebar-list" id="warning-sidebar-summary"></span>
+      </span>
+    </button>
+    <div class="appearance-setting sidebar-appearance">
+      <label for="background-select">Page background</label>
+      <select id="background-select">
+        <option value="soft-blue">Soft blue</option>
+        <option value="sunset">Peach glow</option>
+        <option value="lavender">Lavender</option>
+        <option value="mint">Mint garden</option>
+      </select>
+    </div>
   </aside>
 
   <dialog class="profile-dialog" id="profile-dialog" aria-labelledby="profile-title">
@@ -34,6 +50,14 @@
       <p class="profile-message" id="profile-message" role="status" aria-live="polite"></p>
       <button class="primary-button save-profile-button" type="submit">Save profile</button>
     </form>
+  </dialog>
+
+  <dialog class="warning-dialog" id="warning-dialog" aria-labelledby="warning-title" aria-describedby="warning-popup-message">
+    <div class="warning-dialog-content">
+      <h2 id="warning-title">Budget warning</h2>
+      <ul class="warning-popup-list" id="warning-popup-message" role="alert" aria-live="assertive"></ul>
+      <button class="primary-button warning-dismiss-button" id="close-warning-popup" type="button">Dismiss</button>
+    </div>
   </dialog>
 
   <main class="app">
@@ -69,7 +93,19 @@
         </section>
 
         <section class="card" aria-labelledby="spending-title">
-          <h2 id="spending-title">This week's spending</h2>
+          <div class="section-heading spending-heading">
+            <h2 id="spending-title">This week's spending</h2>
+            <button class="text-button" id="edit-daily-limit" type="button">Set daily limit</button>
+          </div>
+
+          <form id="daily-limit-form" class="budget-form" hidden>
+            <label for="daily-limit-input">Daily spending limit ($)</label>
+            <div class="input-row">
+              <input id="daily-limit-input" type="number" min="0" step="0.01" placeholder="30">
+              <button class="primary-button" type="submit">Save limit</button>
+            </div>
+          </form>
+          <p class="daily-limit-label" id="daily-limit-label"></p>
 
           <form id="spending-form" class="spending-form">
             <div class="field">
@@ -112,53 +148,55 @@
         </section>
       </div>
 
-      <section class="card chart-card" aria-labelledby="chart-title">
-        <h2 id="chart-title">Budget breakdown</h2>
-        <div class="chart-layout">
-          <div class="budget-chart" id="budget-chart" role="img" aria-label="Set a budget to see the breakdown"></div>
-          <ul class="chart-legend">
-            <li>
-              <span class="legend-swatch spent-swatch" aria-hidden="true"></span>
-              <div>
-                <strong>Spent</strong>
-                <span><span id="spent-value">$0.00</span> (<span id="spent-percent">—</span>)</span>
-              </div>
-            </li>
-            <li>
-              <span class="legend-swatch remaining-swatch" aria-hidden="true"></span>
-              <div>
-                <strong>Remaining</strong>
-                <span><span id="remaining-value">$0.00</span> (<span id="remaining-percent">—</span>)</span>
-              </div>
-            </li>
-          </ul>
-        </div>
-        <p class="chart-message" id="chart-message">Set a budget to see percentages.</p>
-      </section>
+      <div class="chart-goal-column">
+        <section class="card chart-card" aria-labelledby="chart-title">
+          <h2 id="chart-title">Budget breakdown</h2>
+          <div class="chart-layout">
+            <div class="budget-chart" id="budget-chart" role="img" aria-label="Set a budget to see the breakdown"></div>
+            <ul class="chart-legend">
+              <li>
+                <span class="legend-swatch spent-swatch" aria-hidden="true"></span>
+                <div>
+                  <strong>Spent</strong>
+                  <span><span id="spent-value">$0.00</span> (<span id="spent-percent">—</span>)</span>
+                </div>
+              </li>
+              <li>
+                <span class="legend-swatch remaining-swatch" aria-hidden="true"></span>
+                <div>
+                  <strong>Remaining</strong>
+                  <span><span id="remaining-value">$0.00</span> (<span id="remaining-percent">—</span>)</span>
+                </div>
+              </li>
+            </ul>
+          </div>
+          <p class="chart-message" id="chart-message">Set a budget to see percentages.</p>
+        </section>
+
+        <section class="card goal-card" id="goal-card" aria-labelledby="goal-title">
+          <div class="section-heading">
+            <h2 id="goal-title">Weekly spending goal</h2>
+            <button class="text-button" id="edit-goal" type="button">Edit</button>
+          </div>
+
+          <form id="goal-form" class="budget-form" hidden>
+            <label for="goal-input">Weekly spending goal ($)</label>
+            <div class="input-row">
+              <input id="goal-input" type="number" min="0" step="0.01" placeholder="20">
+              <button class="primary-button" type="submit">Set goal</button>
+            </div>
+          </form>
+
+          <div class="money-line">
+            <strong id="goal-spent">$0.00 spent</strong>
+            <span id="goal-status" role="status" aria-live="polite">Set a goal to begin</span>
+          </div>
+          <div class="progress-track goal-track" role="progressbar" aria-label="Weekly spending goal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div class="progress-fill goal-fill" id="goal-fill"></div>
+          </div>
+        </section>
+      </div>
     </div>
-
-    <section class="card goal-card" id="goal-card" aria-labelledby="goal-title">
-      <div class="section-heading">
-        <h2 id="goal-title">Weekly saving goal</h2>
-        <button class="text-button" id="edit-goal" type="button">Edit</button>
-      </div>
-
-      <form id="goal-form" class="budget-form" hidden>
-        <label for="goal-input">Saving goal ($)</label>
-        <div class="input-row">
-          <input id="goal-input" type="number" min="0" step="0.01" placeholder="20">
-          <button class="primary-button" type="submit">Set goal</button>
-        </div>
-      </form>
-
-      <div class="money-line">
-        <strong id="goal-saved">$0.00 saved</strong>
-        <span id="goal-status">Set a goal to begin</span>
-      </div>
-      <div class="progress-track goal-track" role="progressbar" aria-label="Weekly saving goal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-        <div class="progress-fill goal-fill" id="goal-fill"></div>
-      </div>
-    </section>
   </main>
 
   <script src="script.js"></script>

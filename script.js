@@ -1,5 +1,6 @@
 const STORAGE_KEY = "receiptly-budget-data";
 const MAX_PROFILE_PICTURE_SIZE = 1024 * 1024;
+const BACKGROUND_DESIGNS = ["soft-blue", "sunset", "lavender", "mint"];
 
 const profileButton = document.querySelector("#profile-button");
 const profilePicture = document.querySelector("#profile-picture");
@@ -25,30 +26,41 @@ const remainingValue = document.querySelector("#remaining-value");
 const remainingPercent = document.querySelector("#remaining-percent");
 const chartMessage = document.querySelector("#chart-message");
 
+const dailyLimitForm = document.querySelector("#daily-limit-form");
+const dailyLimitInput = document.querySelector("#daily-limit-input");
+const editDailyLimitButton = document.querySelector("#edit-daily-limit");
+const dailyLimitLabel = document.querySelector("#daily-limit-label");
+
 const spendingForm = document.querySelector("#spending-form");
 const itemInput = document.querySelector("#item-input");
 const amountInput = document.querySelector("#amount-input");
 const typeInput = document.querySelector("#type-input");
 const dateInput = document.querySelector("#date-input");
 const currentDate = document.querySelector("#current-date");
+const backgroundSelect = document.querySelector("#background-select");
 const spendingList = document.querySelector("#spending-list");
 
 const goalForm = document.querySelector("#goal-form");
 const goalInput = document.querySelector("#goal-input");
 const editGoalButton = document.querySelector("#edit-goal");
-const goalSaved = document.querySelector("#goal-saved");
+const goalSpent = document.querySelector("#goal-spent");
 const goalStatus = document.querySelector("#goal-status");
 const goalFill = document.querySelector("#goal-fill");
 const goalProgress = goalFill.parentElement;
 const goalCard = document.querySelector("#goal-card");
 
 let data = loadData();
+let activeWarnings = new Set();
+const warningDialog = document.querySelector("#warning-dialog");
+const warningSidebarButton = document.querySelector("#warning-sidebar-button");
+const warningSidebarSummary = document.querySelector("#warning-sidebar-summary");
+const warningPopupMessage = document.querySelector("#warning-popup-message");
 
 function loadData() {
   const saved = localStorage.getItem(STORAGE_KEY);
 
   if (!saved) {
-    return { budget: 0, goal: 0, spending: [], profile: { name: "Alex", picture: "" } };
+    return { budget: 0, goal: 0, dailyLimit: 0, background: "soft-blue", spending: [], profile: { name: "Alex", picture: "" } };
   }
 
   try {
@@ -56,6 +68,8 @@ function loadData() {
     return {
       budget: Number(parsed.budget) || 0,
       goal: Number(parsed.goal) || 0,
+      dailyLimit: Number(parsed.dailyLimit) || 0,
+      background: BACKGROUND_DESIGNS.includes(parsed.background) ? parsed.background : "soft-blue",
       spending: Array.isArray(parsed.spending) ? parsed.spending : [],
       profile: {
         name: typeof parsed.profile?.name === "string" && parsed.profile.name.trim()
@@ -65,7 +79,7 @@ function loadData() {
       }
     };
   } catch (error) {
-    return { budget: 0, goal: 0, spending: [], profile: { name: "Alex", picture: "" } };
+    return { budget: 0, goal: 0, dailyLimit: 0, background: "soft-blue", spending: [], profile: { name: "Alex", picture: "" } };
   }
 }
 
@@ -98,6 +112,8 @@ function formatSpendingDate(date) {
 }
 
 function render() {
+  document.body.dataset.background = data.background;
+  backgroundSelect.value = data.background;
   const spent = data.spending.reduce((total, item) => total + Number(item.amount), 0);
   const left = Math.max(0, data.budget - spent);
   const budgetPercent = data.budget > 0 ? clampPercent((left / data.budget) * 100) : 0;
@@ -109,11 +125,22 @@ function render() {
   budgetFill.style.background = left === 0 && data.budget > 0 ? "#d75a5a" : "var(--yellow)";
   renderBudgetChart(spent, left);
 
+  renderDailyLimit();
   renderSpending();
-  renderGoal(left);
+  renderGoal(spent);
+  updateWarningPopup(spent);
   renderProfile();
   saveData();
 }
+
+backgroundSelect.addEventListener("change", () => {
+  if (!BACKGROUND_DESIGNS.includes(backgroundSelect.value)) {
+    return;
+  }
+
+  data.background = backgroundSelect.value;
+  render();
+});
 
 function renderBudgetChart(spent, left) {
   const hasBudget = data.budget > 0;
@@ -134,6 +161,88 @@ function renderBudgetChart(spent, left) {
   spentPercent.textContent = hasBudget ? `${Math.round(spentSlicePercent)}%` : "—";
   remainingPercent.textContent = hasBudget ? `${Math.round(remainingSlicePercent)}%` : "—";
   chartMessage.textContent = hasBudget ? "" : "Set a budget to see percentages.";
+}
+
+function renderDailyLimit() {
+  const isSet = data.dailyLimit > 0;
+  editDailyLimitButton.textContent = isSet ? "Edit daily limit" : "Set daily limit";
+  dailyLimitLabel.textContent = isSet
+    ? `Daily spending limit: ${money(data.dailyLimit)}`
+    : "No daily spending limit set.";
+}
+
+function updateWarningPopup(spent) {
+  const warnings = new Map();
+  const dailyTotals = new Map();
+
+  data.spending.forEach((item) => {
+    if (!item.date) {
+      return;
+    }
+
+    dailyTotals.set(item.date, (dailyTotals.get(item.date) || 0) + Number(item.amount));
+  });
+
+  if (data.dailyLimit > 0) {
+    dailyTotals.forEach((total, date) => {
+      const overBy = (Math.round(total * 100) - Math.round(data.dailyLimit * 100)) / 100;
+      if (overBy > 0) {
+        warnings.set(
+          `daily:${date}`,
+          {
+            message: `${formatSpendingDate(date)} is over its daily limit by ${money(overBy)}.`,
+            summary: `Daily limit exceeded ${new Date(`${date}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" })} by ${money(overBy)}.`
+          }
+        );
+      }
+    });
+  }
+
+  if (data.goal > 0) {
+    const overBy = (Math.round(spent * 100) - Math.round(data.goal * 100)) / 100;
+    if (overBy > 0) {
+      warnings.set("weekly-goal", {
+        message: `Weekly spending is ${money(overBy)} over the goal.`,
+        summary: `Weekly goal exceeded by ${money(overBy)}.`
+      });
+    }
+  }
+
+  const hasNewWarnings = [...warnings.keys()].some((key) => !activeWarnings.has(key));
+  activeWarnings = new Set(warnings.keys());
+
+  if (warnings.size === 0) {
+    warningSidebarButton.hidden = true;
+    warningSidebarButton.setAttribute("aria-label", "Open active budget warnings");
+    if (warningDialog.open) {
+      warningDialog.close();
+    }
+    warningPopupMessage.replaceChildren();
+    warningSidebarSummary.replaceChildren();
+    return;
+  }
+
+  warningSidebarButton.hidden = false;
+  warningPopupMessage.replaceChildren();
+  warningSidebarSummary.replaceChildren();
+
+  warnings.forEach((warning) => {
+    const popupItem = document.createElement("li");
+    popupItem.textContent = warning.message;
+    warningPopupMessage.append(popupItem);
+
+    const sidebarItem = document.createElement("span");
+    sidebarItem.textContent = warning.summary;
+    warningSidebarSummary.append(sidebarItem);
+  });
+  warningSidebarButton.setAttribute(
+    "aria-label",
+    `Open active budget warnings: ${[...warnings.values()].map((warning) => warning.summary).join("; ")}`
+  );
+
+  if (hasNewWarnings && !warningDialog.open) {
+    warningDialog.showModal();
+  }
 }
 
 function renderProfile() {
@@ -205,7 +314,14 @@ function renderSpending() {
     dateLabel.textContent = date ? formatSpendingDate(date) : "Date not set";
     const totalLabel = document.createElement("strong");
     totalLabel.textContent = `Daily total: ${money(dailyTotal)}`;
-    summaryCell.append(dateLabel, totalLabel);
+    const dailyWarning = document.createElement("span");
+    dailyWarning.className = "daily-warning";
+    dailyWarning.setAttribute("role", "status");
+    const overDailyLimit = (Math.round(dailyTotal * 100) - Math.round(data.dailyLimit * 100)) / 100;
+    if (date && data.dailyLimit > 0 && overDailyLimit > 0) {
+      dailyWarning.textContent = `Warning: over the daily limit by ${money(overDailyLimit)}.`;
+    }
+    summaryCell.append(dateLabel, totalLabel, dailyWarning);
     summaryRow.append(summaryCell);
     spendingList.append(summaryRow);
 
@@ -260,27 +376,65 @@ spendingList.addEventListener("click", (event) => {
   render();
 });
 
-function renderGoal(left) {
+function renderGoal(spent) {
   if (data.goal <= 0) {
-    goalSaved.textContent = `${money(left)} available`;
-    goalStatus.textContent = "Set a goal to begin";
+    goalSpent.textContent = `${money(spent)} spent`;
+    goalStatus.textContent = "Set a weekly spending goal to begin";
     goalFill.style.width = "0%";
     goalProgress.setAttribute("aria-valuenow", "0");
     goalCard.classList.remove("fulfilled");
+    goalCard.classList.remove("goal-exceeded");
     return;
   }
 
-  const goalPercent = clampPercent((left / data.goal) * 100);
-  const fulfilled = left >= data.goal;
+  const spentCents = Math.round(spent * 100);
+  const goalCents = Math.round(data.goal * 100);
+  const goalPercent = clampPercent((spentCents / goalCents) * 100);
+  const reached = spentCents === goalCents;
+  const exceeded = spentCents > goalCents;
 
-  goalSaved.textContent = `${money(left)} saved`;
-  goalStatus.textContent = fulfilled
-    ? `Goal: ${money(data.goal)} · fulfilled!`
-    : `Goal: ${money(data.goal)} · ${money(data.goal - left)} left to goal`;
+  goalSpent.textContent = `${money(spent)} spent`;
+  goalStatus.textContent = exceeded
+    ? `Warning: spent ${money(spent)}, which is ${money((spentCents - goalCents) / 100)} over your ${money(data.goal)} goal.`
+    : reached
+      ? `Goal reached: ${money(data.goal)}.`
+      : `Goal: ${money(data.goal)} · ${money(data.goal - spent)} left`;
   goalFill.style.width = `${goalPercent}%`;
   goalProgress.setAttribute("aria-valuenow", String(Math.round(goalPercent)));
-  goalCard.classList.toggle("fulfilled", fulfilled);
+  goalCard.classList.toggle("fulfilled", reached);
+  goalCard.classList.toggle("goal-exceeded", exceeded);
 }
+
+document.querySelector("#close-warning-popup").addEventListener("click", () => {
+  warningDialog.close();
+});
+
+warningSidebarButton.addEventListener("click", () => {
+  if (activeWarnings.size > 0 && !warningDialog.open) {
+    warningDialog.showModal();
+  }
+});
+
+editDailyLimitButton.addEventListener("click", () => {
+  dailyLimitForm.hidden = !dailyLimitForm.hidden;
+  if (!dailyLimitForm.hidden) {
+    dailyLimitInput.value = data.dailyLimit || "";
+    dailyLimitInput.focus();
+  }
+});
+
+dailyLimitForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const dailyLimit = Number(dailyLimitInput.value);
+
+  if (!Number.isFinite(dailyLimit) || dailyLimit < 0) {
+    return;
+  }
+
+  data.dailyLimit = dailyLimit;
+  dailyLimitForm.hidden = true;
+  render();
+});
 
 editBudgetButton.addEventListener("click", () => {
   budgetForm.hidden = !budgetForm.hidden;
