@@ -32,6 +32,10 @@ const dailyLimitForm = document.querySelector("#daily-limit-form");
 const dailyLimitInput = document.querySelector("#daily-limit-input");
 const editDailyLimitButton = document.querySelector("#edit-daily-limit");
 const dailyLimitLabel = document.querySelector("#daily-limit-label");
+const weeklyLimitForm = document.querySelector("#weekly-limit-form");
+const weeklyLimitInput = document.querySelector("#weekly-limit-input");
+const editWeeklyLimitButton = document.querySelector("#edit-weekly-limit");
+const weeklyLimitLabel = document.querySelector("#weekly-limit-label");
 
 const spendingForm = document.querySelector("#spending-form");
 const itemInput = document.querySelector("#item-input");
@@ -46,10 +50,6 @@ const backgroundSelect = document.querySelector("#background-select");
 const spendingList = document.querySelector("#spending-list");
 
 const profileNameDisplay = document.querySelector("#profile-name-display");
-const savedAmount = document.querySelector("#saved-amount");
-const savedDescription = document.querySelector("#saved-description");
-const savedFill = document.querySelector("#saved-fill");
-const savedProgress = document.querySelector("#saved-progress");
 
 let data = loadData();
 let activeWarnings = new Set();
@@ -75,12 +75,12 @@ const tutorialSteps = [
     instructions: "Fill in Item and Amount, choose Want or Need, and check the Date. Press the + button to add it to your spending list."
   },
   {
-    title: "Check how much you've saved",
-    instructions: "Saved so far updates automatically using your monthly budget and spending this month."
+    title: "Set a weekly spending limit",
+    instructions: "On Overview, press Set weekly limit and enter the most you want to spend this week."
   },
   {
     title: "Edit your profile (optional)",
-    instructions: "Press your profile picture in the sidebar to change your name or choose a profile picture."
+    instructions: "Open Settings and press Edit profile to change your name or choose a profile picture."
   }
 ];
 let currentTutorialStep = 0;
@@ -89,14 +89,50 @@ function loadData() {
   const saved = localStorage.getItem(STORAGE_KEY);
 
   if (!saved) {
-    return { budget: 0, dailyLimit: 0, background: "soft-blue", spending: [], recurringItems: [], profile: { name: "You", picture: "", nameCustomized: false } };
+    return {
+      budget: 0,
+      dailyLimit: 0,
+      weeklyLimit: 0,
+      background: "soft-blue",
+      spending: [],
+      recurringItems: [],
+      wishlist: [],
+      savingsGoal: { target: 0 },
+      totalSavings: 0,
+      savingsInitialized: false,
+      monthlyBudgets: {},
+      monthlyTransfers: {},
+      profile: { name: "You", picture: "", nameCustomized: false }
+    };
   }
 
   try {
     const parsed = JSON.parse(saved);
+    const savedGoalTarget = Number(parsed.savingsGoal?.target ?? parsed.weeklyGoal?.target);
+    const savedTotal = Number(parsed.totalSavings);
+    const previousWeeklySavings = Number(parsed.weeklyGoal?.saved);
+    const monthlyBudgets = {};
+    const monthlyTransfers = {};
+    if (parsed.monthlyBudgets && typeof parsed.monthlyBudgets === "object") {
+      Object.entries(parsed.monthlyBudgets).forEach(([month, amount]) => {
+        const value = Number(amount);
+        if (/^\d{4}-(0[1-9]|1[0-2])$/.test(month) && Number.isFinite(value) && value >= 0) {
+          monthlyBudgets[month] = value;
+        }
+      });
+    }
+    if (parsed.monthlyTransfers && typeof parsed.monthlyTransfers === "object") {
+      Object.entries(parsed.monthlyTransfers).forEach(([month, amount]) => {
+        const value = Number(amount);
+        if (/^\d{4}-(0[1-9]|1[0-2])$/.test(month) && Number.isFinite(value) && value > 0) {
+          monthlyTransfers[month] = value;
+        }
+      });
+    }
     return {
       budget: Number(parsed.budget) || 0,
       dailyLimit: Number(parsed.dailyLimit) || 0,
+      weeklyLimit: Number(parsed.weeklyLimit) || 0,
       background: BACKGROUND_DESIGNS.includes(parsed.background) ? parsed.background : "soft-blue",
       spending: Array.isArray(parsed.spending) ? parsed.spending : [],
       recurringItems: Array.isArray(parsed.recurringItems)
@@ -112,6 +148,27 @@ function loadData() {
           && item.dayOfWeek < WEEKDAY_NAMES.length
           && isValidDateInputValue(item.lastAddedDate))
         : [],
+      wishlist: Array.isArray(parsed.wishlist)
+        ? parsed.wishlist.filter((item) =>
+          item
+          && typeof item.name === "string"
+          && item.name.trim()
+          && Number.isFinite(Number(item.amount))
+          && Number(item.amount) >= 0)
+        : [],
+      savingsGoal: {
+        target: Number.isFinite(savedGoalTarget) && savedGoalTarget > 0 ? savedGoalTarget : 0
+      },
+      totalSavings: Math.max(
+        Number.isFinite(savedTotal) && savedTotal > 0 ? savedTotal : 0,
+        Number.isFinite(previousWeeklySavings) && previousWeeklySavings > 0 ? previousWeeklySavings : 0
+      ),
+      savingsInitialized: typeof parsed.savingsInitialized === "boolean"
+        ? parsed.savingsInitialized
+        : (Number.isFinite(savedTotal) && savedTotal > 0)
+          || (Number.isFinite(previousWeeklySavings) && previousWeeklySavings > 0),
+      monthlyBudgets,
+      monthlyTransfers,
       profile: {
         name: typeof parsed.profile?.name === "string" && parsed.profile.name.trim()
           && (parsed.profile.name !== "Alex" || parsed.profile.nameCustomized === true)
@@ -122,7 +179,21 @@ function loadData() {
       }
     };
   } catch (error) {
-    return { budget: 0, dailyLimit: 0, background: "soft-blue", spending: [], recurringItems: [], profile: { name: "You", picture: "", nameCustomized: false } };
+    return {
+      budget: 0,
+      dailyLimit: 0,
+      weeklyLimit: 0,
+      background: "soft-blue",
+      spending: [],
+      recurringItems: [],
+      wishlist: [],
+      savingsGoal: { target: 0 },
+      totalSavings: 0,
+      savingsInitialized: false,
+      monthlyBudgets: {},
+      monthlyTransfers: {},
+      profile: { name: "You", picture: "", nameCustomized: false }
+    };
   }
 }
 
@@ -180,8 +251,29 @@ function formatSpendingDate(date) {
 
 function spendingForCurrentMonth() {
   const currentMonth = todayAsDateInputValue().slice(0, 7);
+  return spendingForMonth(currentMonth);
+}
+
+function spendingForMonth(month) {
   return data.spending.reduce((total, item) => {
-    if (typeof item.date !== "string" || !item.date.startsWith(currentMonth)) {
+    if (typeof item.date !== "string" || !item.date.startsWith(month)) {
+      return total;
+    }
+
+    return total + Number(item.amount);
+  }, 0);
+}
+
+function getWeekStart(dateValue = todayAsDateInputValue()) {
+  const [year, month, day] = dateValue.split("-").map(Number);
+  const date = new Date(year, month - 1, day);
+  date.setDate(date.getDate() - date.getDay());
+  return dateInputValueFromDate(date);
+}
+
+function spendingBetween(startDate, endDate) {
+  return data.spending.reduce((total, item) => {
+    if (typeof item.date !== "string" || item.date < startDate || item.date > endDate) {
       return total;
     }
 
@@ -195,23 +287,251 @@ function render() {
   backgroundSelect.value = data.background;
   const monthlySpent = spendingForCurrentMonth();
   const left = Math.max(0, data.budget - monthlySpent);
-  const budgetPercent = data.budget > 0 ? clampPercent((left / data.budget) * 100) : 0;
+  const budgetPercent = data.budget > 0 ? clampPercent((monthlySpent / data.budget) * 100) : 0;
 
   budgetLeft.textContent = `${money(left)} left`;
-  budgetTotal.textContent = `of ${money(data.budget)}`;
+  budgetTotal.textContent = money(data.budget);
   budgetFill.style.width = `${budgetPercent}%`;
   budgetProgress.setAttribute("aria-valuenow", String(Math.round(budgetPercent)));
-  budgetFill.style.background = left === 0 && data.budget > 0 ? "#d75a5a" : "var(--yellow)";
+  budgetFill.style.background = monthlySpent >= data.budget && data.budget > 0 ? "#d75a5a" : "var(--yellow)";
   renderBudgetChart(monthlySpent, left);
 
   renderDailyLimit();
   renderSpending();
   renderRecurringItems();
-  renderSavings(left);
+  renderOverview(monthlySpent, left);
+  renderWishlist();
   updateWarningPopup(monthlySpent);
   renderProfile();
   saveData();
 }
+
+function renderOverview(monthlySpent, left) {
+  const today = todayAsDateInputValue();
+  const weekStart = getWeekStart(today);
+  const weekSpent = spendingBetween(weekStart, today);
+  const todaySpent = spendingBetween(today, today);
+  const daysLeftInMonth = new Date(
+    Number(today.slice(0, 4)),
+    Number(today.slice(5, 7)),
+    0
+  ).getDate() - Number(today.slice(8, 10)) + 1;
+  const dailyAllowance = data.budget > 0 ? left / Math.max(1, daysLeftInMonth) : 0;
+  const greetingName = data.profile.name.trim() || "there";
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+
+  document.querySelector("#greeting").textContent = `${greeting}, ${greetingName}!`;
+  document.querySelector("#month-label").textContent = new Date().toLocaleDateString(undefined, {
+    month: "long",
+    year: "numeric"
+  });
+  document.querySelector("#monthly-spent").textContent = money(monthlySpent);
+  document.querySelector("#daily-allowance").textContent = money(dailyAllowance);
+  document.querySelector("#today-spent").textContent = money(todaySpent);
+  document.querySelector("#week-spent").textContent = money(weekSpent);
+  renderWeeklyLimit(weekSpent);
+
+  const progress = document.querySelector("#budget-fill").parentElement;
+  progress.setAttribute("aria-valuenow", String(Math.round(data.budget > 0 ? clampPercent((monthlySpent / data.budget) * 100) : 0)));
+  progress.setAttribute("aria-label", `Monthly budget spent: ${money(monthlySpent)} of ${money(data.budget)}`);
+
+  renderRecentTransactions();
+  renderUpcomingPayments();
+}
+
+function renderWeeklyLimit(weekSpent) {
+  const isSet = data.weeklyLimit > 0;
+  const overBy = (Math.round(weekSpent * 100) - Math.round(data.weeklyLimit * 100)) / 100;
+  editWeeklyLimitButton.textContent = isSet ? "Edit limit" : "Set weekly limit";
+  weeklyLimitLabel.textContent = !isSet
+    ? "No weekly limit set."
+    : overBy > 0
+      ? `Over limit by ${money(overBy)}`
+      : `${money(data.weeklyLimit - weekSpent)} left of ${money(data.weeklyLimit)}`;
+}
+
+function renderRecentTransactions() {
+  const list = document.querySelector("#recent-transactions");
+  list.replaceChildren();
+  const recent = [...data.spending]
+    .sort((first, second) => (second.date || "").localeCompare(first.date || ""))
+    .slice(0, 5);
+
+  if (recent.length === 0) {
+    const empty = document.createElement("li");
+    empty.className = "empty-message";
+    empty.textContent = "Your recent transactions will appear here.";
+    list.append(empty);
+    return;
+  }
+
+  recent.forEach((item) => {
+    const row = document.createElement("li");
+    row.className = "recent-transaction";
+    const icon = document.createElement("span");
+    icon.className = `recent-type-icon ${item.type === "Need" ? "need-icon" : "want-icon"}`;
+    icon.textContent = item.type === "Need" ? "N" : "W";
+    icon.setAttribute("aria-hidden", "true");
+    const details = document.createElement("span");
+    details.className = "recent-details";
+    const name = document.createElement("strong");
+    name.textContent = item.name;
+    const date = document.createElement("span");
+    date.textContent = item.date ? formatSpendingDate(item.date) : "Date not set";
+    const amount = document.createElement("strong");
+    amount.className = "recent-amount";
+    amount.textContent = `−${money(item.amount)}`;
+    details.append(name, date);
+    row.append(icon, details, amount);
+    list.append(row);
+  });
+}
+
+function renderUpcomingPayments() {
+  const list = document.querySelector("#upcoming-payments");
+  list.replaceChildren();
+  const today = new Date().getDay();
+  const daysUntil = (dayOfWeek) => (dayOfWeek - today + 7) % 7;
+  const upcoming = [...data.recurringItems]
+    .sort((first, second) => daysUntil(first.dayOfWeek) - daysUntil(second.dayOfWeek))
+    .slice(0, 3);
+
+  if (upcoming.length === 0) {
+    const empty = document.createElement("li");
+    empty.className = "empty-message";
+    empty.textContent = "No upcoming weekly payments. Add a repeat from Transactions.";
+    list.append(empty);
+    return;
+  }
+
+  upcoming.forEach((item) => {
+    const row = document.createElement("li");
+    row.className = "upcoming-payment";
+    const day = document.createElement("span");
+    day.className = "upcoming-day";
+    day.textContent = WEEKDAY_NAMES[item.dayOfWeek].slice(0, 3);
+    const name = document.createElement("strong");
+    name.textContent = item.name;
+    const amount = document.createElement("span");
+    amount.textContent = money(item.amount);
+    row.append(day, name, amount);
+    list.append(row);
+  });
+}
+
+function renderWishlist() {
+  const list = document.querySelector("#wishlist-list");
+  list.replaceChildren();
+  if (data.wishlist.length === 0) {
+    const empty = document.createElement("li");
+    empty.className = "empty-message";
+    empty.textContent = "Your wishlist is empty. Add something you are saving up for.";
+    list.append(empty);
+    return;
+  }
+
+  data.wishlist.forEach((item, index) => {
+    const row = document.createElement("li");
+    row.className = "wishlist-item";
+    const name = document.createElement("strong");
+    name.textContent = item.name;
+    const amount = document.createElement("span");
+    amount.textContent = item.amount > 0 ? money(item.amount) : "Price not set";
+    const removeButton = document.createElement("button");
+    removeButton.type = "button";
+    removeButton.className = "text-button";
+    removeButton.dataset.wishlistIndex = String(index);
+    removeButton.setAttribute("aria-label", `Remove ${item.name} from wishlist`);
+    removeButton.textContent = "Remove";
+    row.append(name, amount, removeButton);
+    list.append(row);
+  });
+}
+
+const PAGE_TITLES = {
+  overview: "Overview",
+  transactions: "Transactions",
+  wishlist: "Wishlist",
+  recurring: "Recurring Payments",
+  settings: "Settings"
+};
+
+function showPage(pageName) {
+  if (!Object.hasOwn(PAGE_TITLES, pageName)) {
+    return;
+  }
+
+  document.querySelectorAll(".page-view").forEach((page) => {
+    const isActive = page.dataset.page === pageName;
+    page.hidden = !isActive;
+    page.classList.toggle("active", isActive);
+  });
+  document.querySelectorAll(".nav-link").forEach((link) => {
+    const isActive = link.dataset.pageTarget === pageName;
+    link.classList.toggle("active", isActive);
+    if (isActive) {
+      link.setAttribute("aria-current", "page");
+    } else {
+      link.removeAttribute("aria-current");
+    }
+  });
+  document.querySelector("#page-title").textContent = PAGE_TITLES[pageName];
+}
+
+document.querySelectorAll("[data-page-target]").forEach((button) => {
+  button.addEventListener("click", () => showPage(button.dataset.pageTarget));
+});
+
+document.querySelector("#sidebar-toggle").addEventListener("click", (event) => {
+  const sidebar = document.querySelector("#app-sidebar");
+  const collapsed = sidebar.classList.toggle("collapsed");
+  event.currentTarget.setAttribute("aria-expanded", String(!collapsed));
+  event.currentTarget.setAttribute("aria-label", collapsed ? "Expand sidebar" : "Collapse sidebar");
+  event.currentTarget.textContent = collapsed ? "›" : "‹";
+});
+
+function openTransactionForm() {
+  showPage("transactions");
+  itemInput.focus();
+}
+
+document.querySelector("#add-transaction").addEventListener("click", openTransactionForm);
+document.querySelector("#add-transaction-secondary").addEventListener("click", openTransactionForm);
+document.querySelector("#edit-profile").addEventListener("click", () => profileButton.click());
+document.querySelector("#settings-tutorial").addEventListener("click", () => openTutorialButton.click());
+
+document.querySelector("#wishlist-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const nameInput = document.querySelector("#wishlist-item-input");
+  const amountInput = document.querySelector("#wishlist-cost-input");
+  const name = nameInput.value.trim();
+  const amount = amountInput.value === "" ? 0 : Number(amountInput.value);
+  if (!name || !Number.isFinite(amount) || amount < 0) {
+    return;
+  }
+
+  data.wishlist.push({ name, amount });
+  nameInput.value = "";
+  amountInput.value = "";
+  render();
+  nameInput.focus();
+});
+
+document.querySelector("#wishlist-list").addEventListener("click", (event) => {
+  const removeButton = event.target.closest("[data-wishlist-index]");
+  if (!removeButton) {
+    return;
+  }
+
+  const index = Number(removeButton.dataset.wishlistIndex);
+  if (!Number.isInteger(index) || index < 0 || index >= data.wishlist.length) {
+    return;
+  }
+
+  data.wishlist.splice(index, 1);
+  render();
+});
 
 function processRecurringItems() {
   const today = todayAsDateInputValue();
@@ -280,6 +600,7 @@ function renderDailyLimit() {
 function updateWarningPopup(monthlySpent) {
   const warnings = new Map();
   const dailyTotals = new Map();
+  const weeklyTotals = new Map();
 
   data.spending.forEach((item) => {
     if (!item.date) {
@@ -287,6 +608,8 @@ function updateWarningPopup(monthlySpent) {
     }
 
     dailyTotals.set(item.date, (dailyTotals.get(item.date) || 0) + Number(item.amount));
+    const weekStart = getWeekStart(item.date);
+    weeklyTotals.set(weekStart, (weeklyTotals.get(weekStart) || 0) + Number(item.amount));
   });
 
   if (data.dailyLimit > 0) {
@@ -300,6 +623,18 @@ function updateWarningPopup(monthlySpent) {
             summary: `Daily limit exceeded ${new Date(`${date}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" })} by ${money(overBy)}.`
           }
         );
+      }
+    });
+  }
+
+  if (data.weeklyLimit > 0) {
+    weeklyTotals.forEach((total, weekStart) => {
+      const overBy = (Math.round(total * 100) - Math.round(data.weeklyLimit * 100)) / 100;
+      if (overBy > 0) {
+        warnings.set(`weekly:${weekStart}`, {
+          message: `Spending for the week of ${formatSpendingDate(weekStart)} is over your weekly limit by ${money(overBy)}.`,
+          summary: `Weekly limit exceeded by ${money(overBy)}.`
+        });
       }
     });
   }
@@ -360,6 +695,8 @@ function renderProfile() {
   profileButton.setAttribute("aria-label", "Edit your profile");
   profileNameDisplay.textContent = name;
   profileInitial.textContent = name.charAt(0).toUpperCase();
+  document.querySelector("#sidebar-profile-name").textContent = name;
+  document.querySelector("#sidebar-avatar").textContent = name.charAt(0).toUpperCase();
   profilePicture.hidden = !data.profile.picture;
 
   if (data.profile.picture) {
@@ -477,6 +814,7 @@ function renderSpending() {
 function renderRecurringItems() {
   recurringList.replaceChildren();
   recurringSection.hidden = data.recurringItems.length === 0;
+  document.querySelector("#recurring-empty").hidden = data.recurringItems.length > 0;
 
   data.recurringItems.forEach((item, index) => {
     const row = document.createElement("li");
@@ -522,16 +860,6 @@ recurringList.addEventListener("click", (event) => {
   data.recurringItems.splice(index, 1);
   render();
 });
-
-function renderSavings(amount) {
-  const savedPercent = data.budget > 0 ? clampPercent((amount / data.budget) * 100) : 0;
-  savedAmount.textContent = money(amount);
-  savedDescription.textContent = data.budget > 0
-    ? "Based on this month's budget and spending."
-    : "Set a monthly budget to track savings.";
-  savedFill.style.width = `${savedPercent}%`;
-  savedProgress.setAttribute("aria-valuenow", String(Math.round(savedPercent)));
-}
 
 function showTutorialStep() {
   const step = tutorialSteps[currentTutorialStep];
@@ -615,6 +943,26 @@ dailyLimitForm.addEventListener("submit", (event) => {
 
   data.dailyLimit = dailyLimit;
   dailyLimitForm.hidden = true;
+  render();
+});
+
+editWeeklyLimitButton.addEventListener("click", () => {
+  weeklyLimitForm.hidden = !weeklyLimitForm.hidden;
+  if (!weeklyLimitForm.hidden) {
+    weeklyLimitInput.value = data.weeklyLimit || "";
+    weeklyLimitInput.focus();
+  }
+});
+
+weeklyLimitForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const weeklyLimit = Number(weeklyLimitInput.value);
+  if (!Number.isFinite(weeklyLimit) || weeklyLimit < 0) {
+    return;
+  }
+
+  data.weeklyLimit = weeklyLimit;
+  weeklyLimitForm.hidden = true;
   render();
 });
 
