@@ -626,6 +626,50 @@ button:focus-visible {
   margin-bottom: 18px;
 }
 
+.repeat-field {
+  grid-column: 1 / -1;
+}
+
+.repeat-field select {
+  max-width: 220px;
+}
+
+.recurring-section {
+  margin: 0 0 18px;
+  padding: 14px;
+  border-radius: 10px;
+  background: rgba(47, 103, 177, 0.06);
+}
+
+.recurring-section h3 {
+  margin: 0 0 8px;
+  color: var(--navy);
+  font-size: 15px;
+}
+
+.recurring-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recurring-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  color: var(--text);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.recurring-section .helper-text {
+  margin: 8px 0 0;
+}
+
 .field {
   min-width: 0;
 }
@@ -767,9 +811,7 @@ td:first-child {
   font-size: 14px;
 }
 
-.spending-date,
-.date-field label,
-input[type="date"] {
+.spending-date {
   font-size: 18px;
   font-weight: 800;
 }

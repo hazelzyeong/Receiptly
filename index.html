@@ -145,7 +145,26 @@
               <input id="date-input" type="date" required>
             </div>
             <button class="add-button" type="submit" aria-label="Add spending">+</button>
+            <div class="field repeat-field">
+              <label for="repeat-input">Repeat weekly</label>
+              <select id="repeat-input">
+                <option value="">Does not repeat</option>
+                <option value="0">Every Sunday</option>
+                <option value="1">Every Monday</option>
+                <option value="2">Every Tuesday</option>
+                <option value="3">Every Wednesday</option>
+                <option value="4">Every Thursday</option>
+                <option value="5">Every Friday</option>
+                <option value="6">Every Saturday</option>
+              </select>
+            </div>
           </form>
+
+          <section class="recurring-section" id="recurring-section" aria-labelledby="recurring-title" hidden>
+            <h3 id="recurring-title">Weekly repeats</h3>
+            <ul class="recurring-list" id="recurring-list"></ul>
+            <p class="helper-text">Due entries are added when you open Receiptly. Stop a repeat to prevent future entries.</p>
+          </section>
 
           <div class="table-wrap">
             <table>

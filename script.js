@@ -2,6 +2,7 @@ const STORAGE_KEY = "receiptly-budget-data";
 const TUTORIAL_STORAGE_KEY = "receiptly-tutorial-completed";
 const MAX_PROFILE_PICTURE_SIZE = 1024 * 1024;
 const BACKGROUND_DESIGNS = ["soft-blue", "sunset", "lavender", "mint"];
+const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 const profileButton = document.querySelector("#profile-button");
 const profilePicture = document.querySelector("#profile-picture");
@@ -37,6 +38,9 @@ const itemInput = document.querySelector("#item-input");
 const amountInput = document.querySelector("#amount-input");
 const typeInput = document.querySelector("#type-input");
 const dateInput = document.querySelector("#date-input");
+const repeatInput = document.querySelector("#repeat-input");
+const recurringSection = document.querySelector("#recurring-section");
+const recurringList = document.querySelector("#recurring-list");
 const currentDate = document.querySelector("#current-date");
 const backgroundSelect = document.querySelector("#background-select");
 const spendingList = document.querySelector("#spending-list");
@@ -84,7 +88,7 @@ function loadData() {
   const saved = localStorage.getItem(STORAGE_KEY);
 
   if (!saved) {
-    return { budget: 0, dailyLimit: 0, background: "soft-blue", spending: [], profile: { name: "You", picture: "", nameCustomized: false } };
+    return { budget: 0, dailyLimit: 0, background: "soft-blue", spending: [], recurringItems: [], profile: { name: "You", picture: "", nameCustomized: false } };
   }
 
   try {
@@ -94,6 +98,19 @@ function loadData() {
       dailyLimit: Number(parsed.dailyLimit) || 0,
       background: BACKGROUND_DESIGNS.includes(parsed.background) ? parsed.background : "soft-blue",
       spending: Array.isArray(parsed.spending) ? parsed.spending : [],
+      recurringItems: Array.isArray(parsed.recurringItems)
+        ? parsed.recurringItems.filter((item) =>
+          item
+          && typeof item.name === "string"
+          && item.name.trim()
+          && Number.isFinite(Number(item.amount))
+          && Number(item.amount) > 0
+          && (item.type === "Want" || item.type === "Need")
+          && Number.isInteger(item.dayOfWeek)
+          && item.dayOfWeek >= 0
+          && item.dayOfWeek < WEEKDAY_NAMES.length
+          && isValidDateInputValue(item.lastAddedDate))
+        : [],
       profile: {
         name: typeof parsed.profile?.name === "string" && parsed.profile.name.trim()
           && (parsed.profile.name !== "Alex" || parsed.profile.nameCustomized === true)
@@ -104,7 +121,7 @@ function loadData() {
       }
     };
   } catch (error) {
-    return { budget: 0, dailyLimit: 0, background: "soft-blue", spending: [], profile: { name: "You", picture: "", nameCustomized: false } };
+    return { budget: 0, dailyLimit: 0, background: "soft-blue", spending: [], recurringItems: [], profile: { name: "You", picture: "", nameCustomized: false } };
   }
 }
 
@@ -124,6 +141,30 @@ function todayAsDateInputValue() {
   const today = new Date();
   const localDate = new Date(today.getTime() - today.getTimezoneOffset() * 60000);
   return localDate.toISOString().slice(0, 10);
+}
+
+function isValidDateInputValue(value) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false;
+  }
+
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(year, month - 1, day);
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
+}
+
+function dateInputValueFromDate(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function addDaysToDateInputValue(value, days) {
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(year, month - 1, day);
+  date.setDate(date.getDate() + days);
+  return dateInputValueFromDate(date);
 }
 
 function formatSpendingDate(date) {
@@ -148,6 +189,7 @@ function spendingForCurrentMonth() {
 }
 
 function render() {
+  processRecurringItems();
   document.body.dataset.background = data.background;
   backgroundSelect.value = data.background;
   const monthlySpent = spendingForCurrentMonth();
@@ -163,10 +205,37 @@ function render() {
 
   renderDailyLimit();
   renderSpending();
+  renderRecurringItems();
   renderSavings(left);
   updateWarningPopup(monthlySpent);
   renderProfile();
   saveData();
+}
+
+function processRecurringItems() {
+  const today = todayAsDateInputValue();
+
+  data.recurringItems.forEach((recurringItem) => {
+    while (recurringItem.lastAddedDate < today) {
+      const [year, month, day] = recurringItem.lastAddedDate.split("-").map(Number);
+      const lastDate = new Date(year, month - 1, day);
+      const daysUntilRepeat = (recurringItem.dayOfWeek - lastDate.getDay() + 7) % 7 || 7;
+      const nextDate = addDaysToDateInputValue(recurringItem.lastAddedDate, daysUntilRepeat);
+
+      if (nextDate > today) {
+        recurringItem.lastAddedDate = today;
+        break;
+      }
+
+      data.spending.push({
+        name: recurringItem.name,
+        amount: recurringItem.amount,
+        type: recurringItem.type,
+        date: nextDate
+      });
+      recurringItem.lastAddedDate = nextDate;
+    }
+  });
 }
 
 backgroundSelect.addEventListener("change", () => {
@@ -400,6 +469,25 @@ function renderSpending() {
   });
 }
 
+function renderRecurringItems() {
+  recurringList.replaceChildren();
+  recurringSection.hidden = data.recurringItems.length === 0;
+
+  data.recurringItems.forEach((item, index) => {
+    const row = document.createElement("li");
+    const description = document.createElement("span");
+    description.textContent = `${item.name} - ${money(item.amount)} - Every ${WEEKDAY_NAMES[item.dayOfWeek]}`;
+    const stopButton = document.createElement("button");
+    stopButton.type = "button";
+    stopButton.className = "text-button stop-repeat-button";
+    stopButton.dataset.recurringIndex = String(index);
+    stopButton.setAttribute("aria-label", `Stop repeating ${item.name}`);
+    stopButton.textContent = "Stop";
+    row.append(description, stopButton);
+    recurringList.append(row);
+  });
+}
+
 spendingList.addEventListener("click", (event) => {
   const deleteButton = event.target.closest(".delete-entry");
   if (!deleteButton) {
@@ -412,6 +500,21 @@ spendingList.addEventListener("click", (event) => {
   }
 
   data.spending.splice(index, 1);
+  render();
+});
+
+recurringList.addEventListener("click", (event) => {
+  const stopButton = event.target.closest(".stop-repeat-button");
+  if (!stopButton) {
+    return;
+  }
+
+  const index = Number(stopButton.dataset.recurringIndex);
+  if (!Number.isInteger(index) || index < 0 || index >= data.recurringItems.length) {
+    return;
+  }
+
+  data.recurringItems.splice(index, 1);
   render();
 });
 
@@ -540,8 +643,19 @@ spendingForm.addEventListener("submit", (event) => {
     date: dateInput.value
   });
 
+  if (repeatInput.value !== "") {
+    data.recurringItems.push({
+      name,
+      amount,
+      type: typeInput.value,
+      dayOfWeek: Number(repeatInput.value),
+      lastAddedDate: dateInput.value
+    });
+  }
+
   spendingForm.reset();
   typeInput.value = "Want";
+  repeatInput.value = "";
   dateInput.value = todayAsDateInputValue();
   itemInput.focus();
   render();
