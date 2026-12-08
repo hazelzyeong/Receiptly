@@ -315,7 +315,11 @@ function updateWarningPopup(monthlySpent) {
   }
 
   const hasNewWarnings = [...warnings.keys()].some((key) => !activeWarnings.has(key));
-  activeWarnings = new Set(warnings.keys());
+  const tutorialNeedsCompletion = localStorage.getItem(TUTORIAL_STORAGE_KEY) !== "true";
+
+  if (!tutorialNeedsCompletion || warnings.size === 0) {
+    activeWarnings = new Set(warnings.keys());
+  }
 
   if (warnings.size === 0) {
     warningSidebarButton.hidden = true;
@@ -346,7 +350,7 @@ function updateWarningPopup(monthlySpent) {
     `Open active budget warnings: ${[...warnings.values()].map((warning) => warning.summary).join("; ")}`
   );
 
-  if (hasNewWarnings && !warningDialog.open) {
+  if (hasNewWarnings && !tutorialNeedsCompletion && !warningDialog.open) {
     warningDialog.showModal();
   }
 }
@@ -541,6 +545,7 @@ function showTutorialStep() {
 function completeTutorial() {
   localStorage.setItem(TUTORIAL_STORAGE_KEY, "true");
   tutorialDialog.close();
+  updateWarningPopup(spendingForCurrentMonth());
 }
 
 function startTutorialIfNeeded() {
