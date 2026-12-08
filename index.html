@@ -3,16 +3,162 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>My App</title>
+  <title>Receiptly</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main>
-    <h1>My App</h1>
-    <p class="tagline">Built at the Computhink AI Coding Camp.</p>
+  <aside class="sidebar" aria-label="Profile">
+    <button class="profile-button" id="profile-button" type="button" aria-label="Edit profile for Alex">
+      <img class="profile-picture" id="profile-picture" alt="" hidden>
+      <span id="profile-initial" aria-hidden="true">A</span>
+    </button>
+  </aside>
 
-    <!-- Your app goes here. Build it one Must at a time with Copilot. -->
+  <dialog class="profile-dialog" id="profile-dialog" aria-labelledby="profile-title">
+    <form id="profile-form">
+      <div class="section-heading">
+        <h2 id="profile-title">Edit profile</h2>
+        <button class="text-button" id="close-profile" type="button">Close</button>
+      </div>
+      <div class="field profile-field">
+        <label for="profile-name">Name</label>
+        <input id="profile-name" type="text" maxlength="40" autocomplete="name" required>
+      </div>
+      <div class="field profile-field">
+        <label for="profile-picture-input">Profile picture</label>
+        <input id="profile-picture-input" type="file" accept="image/*">
+        <span class="helper-text">Choose an image up to 1 MB. It stays on this device.</span>
+      </div>
+      <button class="text-button remove-picture-button" id="remove-picture" type="button">Remove current picture</button>
+      <p class="profile-message" id="profile-message" role="status" aria-live="polite"></p>
+      <button class="primary-button save-profile-button" type="submit">Save profile</button>
+    </form>
+  </dialog>
+
+  <main class="app">
+    <header>
+      <p class="eyebrow">MY MONEY</p>
+      <h1>Receiptly</h1>
+      <p class="current-date" id="current-date"></p>
+    </header>
+
+    <div class="dashboard-grid">
+      <div class="budget-spending-column">
+        <section class="card budget-card" aria-labelledby="budget-title">
+          <div class="section-heading">
+            <h2 id="budget-title">Weekly budget</h2>
+            <button class="text-button" id="edit-budget" type="button">Edit</button>
+          </div>
+
+          <form id="budget-form" class="budget-form" hidden>
+            <label for="budget-input">Budget amount ($)</label>
+            <div class="input-row">
+              <input id="budget-input" type="number" min="0" step="0.01" placeholder="100">
+              <button class="primary-button" type="submit">Set budget</button>
+            </div>
+          </form>
+
+          <div class="money-line">
+            <strong id="budget-left">$0.00 left</strong>
+            <span id="budget-total">of $0.00</span>
+          </div>
+          <div class="progress-track" role="progressbar" aria-label="Budget left" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div class="progress-fill budget-fill" id="budget-fill"></div>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="spending-title">
+          <h2 id="spending-title">This week's spending</h2>
+
+          <form id="spending-form" class="spending-form">
+            <div class="field">
+              <label for="item-input">Item</label>
+              <input id="item-input" type="text" maxlength="40" placeholder="Bubble tea" required>
+            </div>
+            <div class="field amount-field">
+              <label for="amount-input">Amount ($)</label>
+              <input id="amount-input" type="number" min="1" step="1" placeholder="4.00" required>
+            </div>
+            <div class="field">
+              <label for="type-input">Type</label>
+              <select id="type-input">
+                <option value="Want">Want</option>
+                <option value="Need">Need</option>
+              </select>
+            </div>
+            <div class="field date-field">
+              <label for="date-input">Date</label>
+              <input id="date-input" type="date" required>
+            </div>
+            <button class="add-button" type="submit" aria-label="Add spending">+</button>
+          </form>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Spent on</th>
+                  <th scope="col">Want / Need</th>
+                </tr>
+              </thead>
+              <tbody id="spending-list">
+                <tr class="empty-row">
+                  <td colspan="2">No spending added yet.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <section class="card chart-card" aria-labelledby="chart-title">
+        <h2 id="chart-title">Budget breakdown</h2>
+        <div class="chart-layout">
+          <div class="budget-chart" id="budget-chart" role="img" aria-label="Set a budget to see the breakdown"></div>
+          <ul class="chart-legend">
+            <li>
+              <span class="legend-swatch spent-swatch" aria-hidden="true"></span>
+              <div>
+                <strong>Spent</strong>
+                <span><span id="spent-value">$0.00</span> (<span id="spent-percent">—</span>)</span>
+              </div>
+            </li>
+            <li>
+              <span class="legend-swatch remaining-swatch" aria-hidden="true"></span>
+              <div>
+                <strong>Remaining</strong>
+                <span><span id="remaining-value">$0.00</span> (<span id="remaining-percent">—</span>)</span>
+              </div>
+            </li>
+          </ul>
+        </div>
+        <p class="chart-message" id="chart-message">Set a budget to see percentages.</p>
+      </section>
+    </div>
+
+    <section class="card goal-card" id="goal-card" aria-labelledby="goal-title">
+      <div class="section-heading">
+        <h2 id="goal-title">Weekly saving goal</h2>
+        <button class="text-button" id="edit-goal" type="button">Edit</button>
+      </div>
+
+      <form id="goal-form" class="budget-form" hidden>
+        <label for="goal-input">Saving goal ($)</label>
+        <div class="input-row">
+          <input id="goal-input" type="number" min="0" step="0.01" placeholder="20">
+          <button class="primary-button" type="submit">Set goal</button>
+        </div>
+      </form>
+
+      <div class="money-line">
+        <strong id="goal-saved">$0.00 saved</strong>
+        <span id="goal-status">Set a goal to begin</span>
+      </div>
+      <div class="progress-track goal-track" role="progressbar" aria-label="Weekly saving goal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div class="progress-fill goal-fill" id="goal-fill"></div>
+      </div>
+    </section>
   </main>
 
   <script src="script.js"></script>
