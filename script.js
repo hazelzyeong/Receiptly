@@ -3,10 +3,13 @@ const TUTORIAL_STORAGE_KEY = "receiptly-tutorial-completed-v2";
 const MAX_PROFILE_PICTURE_SIZE = 1024 * 1024;
 const BACKGROUND_DESIGNS = ["soft-blue", "sunset", "lavender", "mint"];
 const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const REPEAT_FREQUENCIES = ["daily", "weekdays", "weekends"];
 
 const profileButton = document.querySelector("#profile-button");
 const profilePicture = document.querySelector("#profile-picture");
 const profileInitial = document.querySelector("#profile-initial");
+const sidebarProfilePicture = document.querySelector("#sidebar-profile-picture");
+const sidebarAvatarInitial = document.querySelector("#sidebar-avatar-initial");
 const profileDialog = document.querySelector("#profile-dialog");
 const profileForm = document.querySelector("#profile-form");
 const profileNameInput = document.querySelector("#profile-name");
@@ -21,16 +24,23 @@ const budgetLeft = document.querySelector("#budget-left");
 const budgetTotal = document.querySelector("#budget-total");
 const budgetFill = document.querySelector("#budget-fill");
 const budgetProgress = budgetFill.parentElement;
+const plannedSavings = document.querySelector("#planned-savings");
+const plannedSavingsForm = document.querySelector("#planned-savings-form");
+const plannedSavingsInput = document.querySelector("#planned-savings-input");
+const editPlannedSavingsButton = document.querySelector("#edit-planned-savings");
 const budgetChart = document.querySelector("#budget-chart");
 const spentValue = document.querySelector("#spent-value");
 const spentPercent = document.querySelector("#spent-percent");
 const remainingValue = document.querySelector("#remaining-value");
 const remainingPercent = document.querySelector("#remaining-percent");
+const savingsValue = document.querySelector("#savings-value");
+const savingsPercent = document.querySelector("#savings-percent");
 const chartMessage = document.querySelector("#chart-message");
 
 const dailyLimitForm = document.querySelector("#daily-limit-form");
 const dailyLimitInput = document.querySelector("#daily-limit-input");
 const editDailyLimitButton = document.querySelector("#edit-daily-limit");
+const editDailyLimitOverviewButton = document.querySelector("#edit-daily-limit-overview");
 const dailyLimitLabel = document.querySelector("#daily-limit-label");
 const weeklyLimitForm = document.querySelector("#weekly-limit-form");
 const weeklyLimitInput = document.querySelector("#weekly-limit-input");
@@ -43,6 +53,10 @@ const amountInput = document.querySelector("#amount-input");
 const typeInput = document.querySelector("#type-input");
 const dateInput = document.querySelector("#date-input");
 const repeatInput = document.querySelector("#repeat-input");
+const repeatLabel = document.querySelector("#repeat-label");
+const transactionSubmitButton = spendingForm.querySelector(".add-button");
+const transactionEditStatus = document.querySelector("#transaction-edit-status");
+const cancelTransactionEditButton = document.querySelector("#cancel-transaction-edit");
 const recurringSection = document.querySelector("#recurring-section");
 const recurringList = document.querySelector("#recurring-list");
 const currentDate = document.querySelector("#current-date");
@@ -52,6 +66,7 @@ const spendingList = document.querySelector("#spending-list");
 const profileNameDisplay = document.querySelector("#profile-name-display");
 
 let data = loadData();
+let editingTransactionIndex = null;
 let activeWarnings = new Set();
 const warningDialog = document.querySelector("#warning-dialog");
 const warningSidebarButton = document.querySelector("#warning-sidebar-button");
@@ -68,22 +83,53 @@ const tutorialNextButton = document.querySelector("#tutorial-next");
 const tutorialSteps = [
   {
     title: "Set your monthly budget",
-    instructions: "Press Edit next to Monthly budget. Enter how much you can spend this month, then press Set monthly budget."
+    page: "overview",
+    target: "#edit-budget",
+    instructions: "Press the highlighted Edit budget button. Enter how much you can spend this month, then save it."
   },
   {
     title: "Add something you bought",
-    instructions: "Fill in Item and Amount, choose Want or Need, and check the Date. Press the + button to add it to your spending list."
+    page: "transactions",
+    target: "#add-transaction-secondary",
+    instructions: "Press the highlighted Add Transaction button, then fill in the item, amount, type, and date. Press + to add it."
   },
   {
-    title: "Set a weekly spending limit",
-    instructions: "On Overview, press Set weekly limit and enter the most you want to spend this week."
+    title: "Set daily and weekly spending limits",
+    page: "overview",
+    target: "#edit-weekly-limit",
+    additionalTargets: ["#edit-daily-limit-overview"],
+    dialogPlacement: "center",
+    instructions: "Use the highlighted buttons to set daily and weekly spending limits. receiptly suggests a weekly amount based on your budget, savings, and spending."
+  },
+  {
+    title: "Choose a repeat schedule",
+    page: "transactions",
+    target: "#repeat-input",
+    instructions: "When adding a transaction, choose how often it should repeat. Leave this as Does not repeat for a one-time purchase."
+  },
+  {
+    title: "Review repeating payments",
+    page: "recurring",
+    target: "#recurring-nav-link",
+    dialogPlacement: "center",
+    instructions: "Repeats you set from Transactions appear here. You can press Stop beside one to prevent future entries."
+  },
+  {
+    title: "Save something to your wishlist",
+    page: "wishlist",
+    target: "#wishlist-add-button",
+    instructions: "Enter an item and optional cost in the form, then press Add to wishlist to save it for later."
   },
   {
     title: "Edit your profile (optional)",
-    instructions: "Open Settings and press Edit profile to change your name or choose a profile picture."
+    page: "settings",
+    target: "#edit-profile",
+    instructions: "Press the highlighted Edit profile button if you want to change the name or picture shown in receiptly."
   }
 ];
 let currentTutorialStep = 0;
+let currentTutorialTargets = [];
+let currentTutorialPlacement = null;
 
 function loadData() {
   const saved = localStorage.getItem(STORAGE_KEY);
@@ -91,6 +137,7 @@ function loadData() {
   if (!saved) {
     return {
       budget: 0,
+      plannedSavings: 0,
       dailyLimit: 0,
       weeklyLimit: 0,
       background: "soft-blue",
@@ -131,22 +178,34 @@ function loadData() {
     }
     return {
       budget: Number(parsed.budget) || 0,
+      plannedSavings: Math.max(0, Number(parsed.plannedSavings) || 0),
       dailyLimit: Number(parsed.dailyLimit) || 0,
       weeklyLimit: Number(parsed.weeklyLimit) || 0,
       background: BACKGROUND_DESIGNS.includes(parsed.background) ? parsed.background : "soft-blue",
       spending: Array.isArray(parsed.spending) ? parsed.spending : [],
       recurringItems: Array.isArray(parsed.recurringItems)
-        ? parsed.recurringItems.filter((item) =>
-          item
-          && typeof item.name === "string"
-          && item.name.trim()
-          && Number.isFinite(Number(item.amount))
-          && Number(item.amount) > 0
-          && (item.type === "Want" || item.type === "Need")
-          && Number.isInteger(item.dayOfWeek)
-          && item.dayOfWeek >= 0
-          && item.dayOfWeek < WEEKDAY_NAMES.length
-          && isValidDateInputValue(item.lastAddedDate))
+        ? parsed.recurringItems
+          .filter((item) => {
+            const hasWeeklyDay = Number.isInteger(item?.dayOfWeek)
+              && item.dayOfWeek >= 0
+              && item.dayOfWeek < WEEKDAY_NAMES.length;
+            return item
+              && typeof item.name === "string"
+              && item.name.trim()
+              && Number.isFinite(Number(item.amount))
+              && Number(item.amount) > 0
+              && (item.type === "Want" || item.type === "Need")
+              && (REPEAT_FREQUENCIES.includes(item.frequency) || hasWeeklyDay)
+              && isValidDateInputValue(item.lastAddedDate);
+          })
+          .map((item) => ({
+            name: item.name,
+            amount: Number(item.amount),
+            type: item.type,
+            frequency: REPEAT_FREQUENCIES.includes(item.frequency) ? item.frequency : "weekly",
+            ...(Number.isInteger(item.dayOfWeek) ? { dayOfWeek: item.dayOfWeek } : {}),
+            lastAddedDate: item.lastAddedDate
+          }))
         : [],
       wishlist: Array.isArray(parsed.wishlist)
         ? parsed.wishlist.filter((item) =>
@@ -181,6 +240,7 @@ function loadData() {
   } catch (error) {
     return {
       budget: 0,
+      plannedSavings: 0,
       dailyLimit: 0,
       weeklyLimit: 0,
       background: "soft-blue",
@@ -239,6 +299,46 @@ function addDaysToDateInputValue(value, days) {
   return dateInputValueFromDate(date);
 }
 
+function daysUntilNextRepeat(item, dateValue) {
+  const [year, month, day] = dateValue.split("-").map(Number);
+  const dayOfWeek = new Date(year, month - 1, day).getDay();
+
+  if (item.frequency === "daily") {
+    return 1;
+  }
+  if (item.frequency === "weekdays") {
+    return dayOfWeek === 5 ? 3 : dayOfWeek === 6 ? 2 : 1;
+  }
+  if (item.frequency === "weekends") {
+    return dayOfWeek === 6 ? 1 : dayOfWeek === 0 ? 6 : 6 - dayOfWeek;
+  }
+
+  return (item.dayOfWeek - dayOfWeek + 7) % 7 || 7;
+}
+
+function daysUntilUpcomingRepeat(item, dateValue) {
+  if (item.frequency !== "weekly") {
+    return daysUntilNextRepeat(item, dateValue);
+  }
+
+  const [year, month, day] = dateValue.split("-").map(Number);
+  const dayOfWeek = new Date(year, month - 1, day).getDay();
+  return (item.dayOfWeek - dayOfWeek + 7) % 7;
+}
+
+function repeatDescription(item) {
+  if (item.frequency === "daily") {
+    return "Every day";
+  }
+  if (item.frequency === "weekdays") {
+    return "Every weekday";
+  }
+  if (item.frequency === "weekends") {
+    return "Every weekend";
+  }
+  return `Every ${WEEKDAY_NAMES[item.dayOfWeek]}`;
+}
+
 function formatSpendingDate(date) {
   const [year, month, day] = date.split("-").map(Number);
   return new Date(year, month - 1, day).toLocaleDateString(undefined, {
@@ -286,15 +386,20 @@ function render() {
   document.body.dataset.background = data.background;
   backgroundSelect.value = data.background;
   const monthlySpent = spendingForCurrentMonth();
-  const left = Math.max(0, data.budget - monthlySpent);
-  const budgetPercent = data.budget > 0 ? clampPercent((monthlySpent / data.budget) * 100) : 0;
+  const reservedSavings = Math.min(data.plannedSavings, data.budget);
+  const left = Math.max(0, data.budget - reservedSavings - monthlySpent);
+  const budgetPercent = data.budget > 0
+    ? clampPercent(((monthlySpent + reservedSavings) / data.budget) * 100)
+    : 0;
 
   budgetLeft.textContent = `${money(left)} left`;
   budgetTotal.textContent = money(data.budget);
+  plannedSavings.textContent = money(reservedSavings);
+  editPlannedSavingsButton.textContent = reservedSavings > 0 ? "Edit amount" : "Set amount";
   budgetFill.style.width = `${budgetPercent}%`;
   budgetProgress.setAttribute("aria-valuenow", String(Math.round(budgetPercent)));
-  budgetFill.style.background = monthlySpent >= data.budget && data.budget > 0 ? "#d75a5a" : "var(--yellow)";
-  renderBudgetChart(monthlySpent, left);
+  budgetFill.style.background = monthlySpent + reservedSavings >= data.budget && data.budget > 0 ? "#d75a5a" : "var(--yellow)";
+  renderBudgetChart(monthlySpent, reservedSavings, left);
 
   renderDailyLimit();
   renderSpending();
@@ -328,27 +433,40 @@ function renderOverview(monthlySpent, left) {
   });
   document.querySelector("#monthly-spent").textContent = money(monthlySpent);
   document.querySelector("#daily-allowance").textContent = money(dailyAllowance);
+  document.querySelector("#weekly-allowance").textContent = money(dailyAllowance * 7);
   document.querySelector("#today-spent").textContent = money(todaySpent);
   document.querySelector("#week-spent").textContent = money(weekSpent);
-  renderWeeklyLimit(weekSpent);
+  renderWeeklyLimit(weekSpent, left, daysLeftInMonth);
 
   const progress = document.querySelector("#budget-fill").parentElement;
-  progress.setAttribute("aria-valuenow", String(Math.round(data.budget > 0 ? clampPercent((monthlySpent / data.budget) * 100) : 0)));
-  progress.setAttribute("aria-label", `Monthly budget spent: ${money(monthlySpent)} of ${money(data.budget)}`);
+  const reservedSavings = Math.min(data.plannedSavings, data.budget);
+  progress.setAttribute("aria-valuenow", String(Math.round(data.budget > 0 ? clampPercent(((monthlySpent + reservedSavings) / data.budget) * 100) : 0)));
+  progress.setAttribute("aria-label", `Monthly budget spent and planned to save: ${money(monthlySpent + reservedSavings)} of ${money(data.budget)}. Available to spend: ${money(left)}.`);
 
   renderRecentTransactions();
   renderUpcomingPayments();
 }
 
-function renderWeeklyLimit(weekSpent) {
+function renderWeeklyLimit(weekSpent, leftForMonth = 0, daysLeftInMonth = 1) {
   const isSet = data.weeklyLimit > 0;
   const overBy = (Math.round(weekSpent * 100) - Math.round(data.weeklyLimit * 100)) / 100;
+  const suggestedWeeklyLimit = data.budget > 0
+    ? Math.max(0, (leftForMonth / Math.max(1, daysLeftInMonth)) * 7)
+    : 0;
   editWeeklyLimitButton.textContent = isSet ? "Edit limit" : "Set weekly limit";
-  weeklyLimitLabel.textContent = !isSet
+  weeklyLimitInput.placeholder = suggestedWeeklyLimit > 0 ? suggestedWeeklyLimit.toFixed(2) : "50";
+
+  let statusText = !isSet
     ? "No weekly limit set."
     : overBy > 0
       ? `Over limit by ${money(overBy)}`
       : `${money(data.weeklyLimit - weekSpent)} left of ${money(data.weeklyLimit)}`;
+
+  if (data.budget === 0) {
+    statusText += " Set a monthly budget to get a suggestion.";
+  }
+
+  weeklyLimitLabel.textContent = statusText;
 }
 
 function renderRecentTransactions() {
@@ -391,16 +509,15 @@ function renderRecentTransactions() {
 function renderUpcomingPayments() {
   const list = document.querySelector("#upcoming-payments");
   list.replaceChildren();
-  const today = new Date().getDay();
-  const daysUntil = (dayOfWeek) => (dayOfWeek - today + 7) % 7;
+  const today = todayAsDateInputValue();
   const upcoming = [...data.recurringItems]
-    .sort((first, second) => daysUntil(first.dayOfWeek) - daysUntil(second.dayOfWeek))
+    .sort((first, second) => daysUntilUpcomingRepeat(first, today) - daysUntilUpcomingRepeat(second, today))
     .slice(0, 3);
 
   if (upcoming.length === 0) {
     const empty = document.createElement("li");
     empty.className = "empty-message";
-    empty.textContent = "No upcoming weekly payments. Add a repeat from Transactions.";
+    empty.textContent = "No upcoming repeating payments. Add a repeat from Transactions.";
     list.append(empty);
     return;
   }
@@ -410,7 +527,13 @@ function renderUpcomingPayments() {
     row.className = "upcoming-payment";
     const day = document.createElement("span");
     day.className = "upcoming-day";
-    day.textContent = WEEKDAY_NAMES[item.dayOfWeek].slice(0, 3);
+    day.textContent = item.frequency === "daily"
+      ? "Daily"
+      : item.frequency === "weekdays"
+        ? "Weekdays"
+        : item.frequency === "weekends"
+          ? "Weekends"
+          : WEEKDAY_NAMES[item.dayOfWeek].slice(0, 3);
     const name = document.createElement("strong");
     name.textContent = item.name;
     const amount = document.createElement("span");
@@ -476,7 +599,9 @@ function showPage(pageName) {
       link.removeAttribute("aria-current");
     }
   });
-  document.querySelector("#page-title").textContent = PAGE_TITLES[pageName];
+  const pageTitle = document.querySelector("#page-title");
+  pageTitle.textContent = PAGE_TITLES[pageName];
+  pageTitle.hidden = pageName !== "overview";
 }
 
 document.querySelectorAll("[data-page-target]").forEach((button) => {
@@ -492,6 +617,9 @@ document.querySelector("#sidebar-toggle").addEventListener("click", (event) => {
 });
 
 function openTransactionForm() {
+  if (editingTransactionIndex !== null) {
+    cancelTransactionEdit();
+  }
   showPage("transactions");
   itemInput.focus();
 }
@@ -538,9 +666,7 @@ function processRecurringItems() {
 
   data.recurringItems.forEach((recurringItem) => {
     while (recurringItem.lastAddedDate < today) {
-      const [year, month, day] = recurringItem.lastAddedDate.split("-").map(Number);
-      const lastDate = new Date(year, month - 1, day);
-      const daysUntilRepeat = (recurringItem.dayOfWeek - lastDate.getDay() + 7) % 7 || 7;
+      const daysUntilRepeat = daysUntilNextRepeat(recurringItem, recurringItem.lastAddedDate);
       const nextDate = addDaysToDateInputValue(recurringItem.lastAddedDate, daysUntilRepeat);
 
       if (nextDate > today) {
@@ -568,23 +694,27 @@ backgroundSelect.addEventListener("change", () => {
   render();
 });
 
-function renderBudgetChart(spent, left) {
+function renderBudgetChart(spent, savings, left) {
   const hasBudget = data.budget > 0;
   const spentSlicePercent = hasBudget ? clampPercent((spent / data.budget) * 100) : 0;
+  const savingsSlicePercent = hasBudget ? clampPercent((savings / data.budget) * 100) : 0;
   const remainingSlicePercent = hasBudget ? clampPercent((left / data.budget) * 100) : 0;
+  const savingsEndPercent = clampPercent(spentSlicePercent + savingsSlicePercent);
 
   budgetChart.style.background = hasBudget
-    ? `conic-gradient(var(--spent-red) 0% ${spentSlicePercent}%, var(--remaining-green) ${spentSlicePercent}% 100%)`
+    ? `conic-gradient(var(--spent-red) 0% ${spentSlicePercent}%, var(--yellow) ${spentSlicePercent}% ${savingsEndPercent}%, var(--remaining-green) ${savingsEndPercent}% 100%)`
     : "var(--line)";
   budgetChart.setAttribute(
     "aria-label",
     hasBudget
-      ? `Monthly budget breakdown: spent ${money(spent)}, ${Math.round(spentSlicePercent)}%; remaining ${money(left)}, ${Math.round(remainingSlicePercent)}%.`
+      ? `Monthly budget breakdown: spent ${money(spent)}, ${Math.round(spentSlicePercent)}%; planned to save ${money(savings)}, ${Math.round(savingsSlicePercent)}%; remaining ${money(left)}, ${Math.round(remainingSlicePercent)}%.`
       : "Set a monthly budget to see the breakdown."
   );
   spentValue.textContent = money(spent);
+  savingsValue.textContent = money(savings);
   remainingValue.textContent = money(left);
   spentPercent.textContent = hasBudget ? `${Math.round(spentSlicePercent)}%` : "—";
+  savingsPercent.textContent = hasBudget ? `${Math.round(savingsSlicePercent)}%` : "—";
   remainingPercent.textContent = hasBudget ? `${Math.round(remainingSlicePercent)}%` : "—";
   chartMessage.textContent = hasBudget ? "" : "Set a monthly budget to see percentages.";
 }
@@ -592,6 +722,7 @@ function renderBudgetChart(spent, left) {
 function renderDailyLimit() {
   const isSet = data.dailyLimit > 0;
   editDailyLimitButton.textContent = isSet ? "Edit daily limit" : "Set daily limit";
+  editDailyLimitOverviewButton.textContent = isSet ? "Edit daily limit" : "Set daily limit";
   dailyLimitLabel.textContent = isSet
     ? `Daily spending limit: ${money(data.dailyLimit)}`
     : "No daily spending limit set.";
@@ -640,11 +771,15 @@ function updateWarningPopup(monthlySpent) {
   }
 
   if (data.budget > 0) {
-    const overBy = (Math.round(monthlySpent * 100) - Math.round(data.budget * 100)) / 100;
+    const reservedSavings = Math.min(data.plannedSavings, data.budget);
+    const overBy = (
+      Math.round((monthlySpent + reservedSavings) * 100)
+      - Math.round(data.budget * 100)
+    ) / 100;
     if (overBy > 0) {
       warnings.set("monthly-budget", {
-        message: `Monthly spending is ${money(overBy)} over your budget.`,
-        summary: `Monthly budget exceeded by ${money(overBy)}.`
+        message: `Monthly spending plus your planned savings is ${money(overBy)} over your budget.`,
+        summary: `Monthly budget and savings plan exceeded by ${money(overBy)}.`
       });
     }
   }
@@ -692,17 +827,22 @@ function updateWarningPopup(monthlySpent) {
 
 function renderProfile() {
   const name = data.profile.name.trim() || "You";
+  const initial = name.charAt(0).toUpperCase();
   profileButton.setAttribute("aria-label", "Edit your profile");
   profileNameDisplay.textContent = name;
-  profileInitial.textContent = name.charAt(0).toUpperCase();
+  profileInitial.textContent = initial;
   document.querySelector("#sidebar-profile-name").textContent = name;
-  document.querySelector("#sidebar-avatar").textContent = name.charAt(0).toUpperCase();
+  sidebarAvatarInitial.textContent = initial;
   profilePicture.hidden = !data.profile.picture;
+  sidebarProfilePicture.hidden = !data.profile.picture;
+  sidebarAvatarInitial.hidden = Boolean(data.profile.picture);
 
   if (data.profile.picture) {
     profilePicture.src = data.profile.picture;
+    sidebarProfilePicture.src = data.profile.picture;
   } else {
     profilePicture.removeAttribute("src");
+    sidebarProfilePicture.removeAttribute("src");
   }
 }
 
@@ -790,13 +930,22 @@ function renderSpending() {
       itemCost.className = "spending-cost";
       itemCost.textContent = money(item.amount);
       itemDetails.append(itemName, itemCost);
+      const actions = document.createElement("div");
+      actions.className = "spending-actions";
+      const editButton = document.createElement("button");
+      editButton.type = "button";
+      editButton.className = "text-button edit-entry";
+      editButton.dataset.entryIndex = String(index);
+      editButton.setAttribute("aria-label", `Edit ${item.name}`);
+      editButton.textContent = "Edit";
       const deleteButton = document.createElement("button");
       deleteButton.type = "button";
       deleteButton.className = "delete-entry";
       deleteButton.dataset.entryIndex = String(index);
       deleteButton.setAttribute("aria-label", `Delete ${item.name}`);
       deleteButton.textContent = "×";
-      itemContent.append(itemDetails, deleteButton);
+      actions.append(editButton, deleteButton);
+      itemContent.append(itemDetails, actions);
       itemCell.append(itemContent);
 
       const typeCell = document.createElement("td");
@@ -819,7 +968,7 @@ function renderRecurringItems() {
   data.recurringItems.forEach((item, index) => {
     const row = document.createElement("li");
     const description = document.createElement("span");
-    description.textContent = `${item.name} - ${money(item.amount)} - Every ${WEEKDAY_NAMES[item.dayOfWeek]}`;
+    description.textContent = `${item.name} - ${money(item.amount)} - ${repeatDescription(item)}`;
     const stopButton = document.createElement("button");
     stopButton.type = "button";
     stopButton.className = "text-button stop-repeat-button";
@@ -831,7 +980,54 @@ function renderRecurringItems() {
   });
 }
 
+function startTransactionEdit(index) {
+  const item = data.spending[index];
+  if (!item) {
+    return;
+  }
+
+  editingTransactionIndex = index;
+  showPage("transactions");
+  itemInput.value = item.name;
+  amountInput.value = String(item.amount);
+  typeInput.value = item.type;
+  dateInput.value = isValidDateInputValue(item.date) ? item.date : todayAsDateInputValue();
+  repeatInput.value = "";
+  repeatInput.disabled = true;
+  repeatLabel.textContent = "Repeat (not changed)";
+  transactionEditStatus.textContent = "Editing this transaction only. Future repeats will stay the same.";
+  transactionEditStatus.hidden = false;
+  cancelTransactionEditButton.hidden = false;
+  transactionSubmitButton.textContent = "✓";
+  transactionSubmitButton.setAttribute("aria-label", "Save transaction changes");
+  itemInput.focus();
+}
+
+function cancelTransactionEdit() {
+  editingTransactionIndex = null;
+  spendingForm.reset();
+  typeInput.value = "Want";
+  repeatInput.value = "";
+  repeatInput.disabled = false;
+  repeatLabel.textContent = "Repeat";
+  transactionEditStatus.textContent = "";
+  transactionEditStatus.hidden = true;
+  cancelTransactionEditButton.hidden = true;
+  transactionSubmitButton.textContent = "+";
+  transactionSubmitButton.setAttribute("aria-label", "Add transaction");
+  dateInput.value = todayAsDateInputValue();
+}
+
 spendingList.addEventListener("click", (event) => {
+  const editButton = event.target.closest(".edit-entry");
+  if (editButton) {
+    const index = Number(editButton.dataset.entryIndex);
+    if (Number.isInteger(index) && index >= 0 && index < data.spending.length) {
+      startTransactionEdit(index);
+    }
+    return;
+  }
+
   const deleteButton = event.target.closest(".delete-entry");
   if (!deleteButton) {
     return;
@@ -842,8 +1038,18 @@ spendingList.addEventListener("click", (event) => {
     return;
   }
 
+  if (editingTransactionIndex === index) {
+    cancelTransactionEdit();
+  } else if (editingTransactionIndex !== null && index < editingTransactionIndex) {
+    editingTransactionIndex -= 1;
+  }
   data.spending.splice(index, 1);
   render();
+});
+
+cancelTransactionEditButton.addEventListener("click", () => {
+  cancelTransactionEdit();
+  itemInput.focus();
 });
 
 recurringList.addEventListener("click", (event) => {
@@ -863,15 +1069,93 @@ recurringList.addEventListener("click", (event) => {
 
 function showTutorialStep() {
   const step = tutorialSteps[currentTutorialStep];
+  document.querySelectorAll(".tutorial-highlight").forEach((target) => {
+    target.classList.remove("tutorial-highlight");
+  });
+  showPage(step.page);
+  const targets = [step.target, ...(step.additionalTargets || [])].map((selector) => {
+    const target = document.querySelector(selector);
+    if (!target) {
+      throw new Error(`Tutorial target not found: ${selector}`);
+    }
+    return target;
+  });
+  const target = targets[0];
+  currentTutorialTargets = targets;
+  currentTutorialPlacement = step.dialogPlacement || "target";
+
   tutorialStepCount.textContent = `Step ${currentTutorialStep + 1} of ${tutorialSteps.length}`;
   tutorialTitle.textContent = step.title;
   tutorialInstructions.textContent = step.instructions;
   tutorialBackButton.disabled = currentTutorialStep === 0;
   tutorialNextButton.textContent = currentTutorialStep === tutorialSteps.length - 1 ? "Finish" : "Next";
+  targets.forEach((highlightedTarget) => {
+    highlightedTarget.classList.add("tutorial-highlight");
+  });
+  target.scrollIntoView({ block: "center", behavior: "auto" });
+  if (!tutorialDialog.open) {
+    tutorialDialog.show();
+  }
+  requestAnimationFrame(() => positionTutorialDialog(targets, currentTutorialPlacement));
+  tutorialNextButton.focus({ preventScroll: true });
+}
+
+function positionTutorialDialog(targets, placement) {
+  const margin = 16;
+  const gap = 12;
+  const target = targets[0];
+  const targetBounds = target.getBoundingClientRect();
+  tutorialDialog.style.maxHeight = "";
+  const dialogBounds = tutorialDialog.getBoundingClientRect();
+  const centeredLeft = Math.max(margin, (window.innerWidth - dialogBounds.width) / 2);
+  const left = placement === "center"
+    ? centeredLeft
+    : Math.max(margin, Math.min(targetBounds.left, window.innerWidth - dialogBounds.width - margin));
+  let top;
+
+  if (placement === "center") {
+    const protectedCards = [...new Set(
+      targets.map((highlightedTarget) => highlightedTarget.closest(".compact-stat")).filter(Boolean)
+    )];
+    const cardBounds = protectedCards.map((card) => card.getBoundingClientRect());
+    const protectedTop = Math.min(...cardBounds.map((bounds) => bounds.top));
+    const protectedBottom = Math.max(...cardBounds.map((bounds) => bounds.bottom));
+    const centeredTop = (window.innerHeight - dialogBounds.height) / 2;
+    const overlapsCards = cardBounds.length > 0
+      && centeredTop < protectedBottom
+      && centeredTop + dialogBounds.height > protectedTop;
+
+    if (!overlapsCards) {
+      top = centeredTop;
+    } else {
+      const availableAbove = Math.max(0, protectedTop - margin - gap);
+      const availableBelow = Math.max(0, window.innerHeight - margin - gap - protectedBottom);
+      if (availableBelow >= availableAbove) {
+        tutorialDialog.style.maxHeight = `${availableBelow}px`;
+        top = protectedBottom + gap + Math.max(0, (availableBelow - dialogBounds.height) / 2);
+      } else {
+        tutorialDialog.style.maxHeight = `${availableAbove}px`;
+        top = margin + Math.max(0, (availableAbove - dialogBounds.height) / 2);
+      }
+    }
+  } else {
+    const fitsBelow = targetBounds.bottom + gap + dialogBounds.height <= window.innerHeight - margin;
+    top = fitsBelow
+      ? targetBounds.bottom + gap
+      : Math.max(margin, targetBounds.top - dialogBounds.height - gap);
+  }
+
+  tutorialDialog.style.left = `${left}px`;
+  tutorialDialog.style.top = `${top}px`;
 }
 
 function completeTutorial() {
   localStorage.setItem(TUTORIAL_STORAGE_KEY, "true");
+  document.querySelectorAll(".tutorial-highlight").forEach((target) => {
+    target.classList.remove("tutorial-highlight");
+  });
+  currentTutorialTargets = [];
+  currentTutorialPlacement = null;
   tutorialDialog.close();
   updateWarningPopup(spendingForCurrentMonth());
 }
@@ -883,14 +1167,21 @@ function startTutorialIfNeeded() {
 
   currentTutorialStep = 0;
   showTutorialStep();
-  tutorialDialog.showModal();
 }
 
 openTutorialButton.addEventListener("click", () => {
   currentTutorialStep = 0;
   showTutorialStep();
-  tutorialDialog.showModal();
 });
+
+function repositionTutorialDialog() {
+  if (tutorialDialog.open && currentTutorialTargets.length > 0) {
+    positionTutorialDialog(currentTutorialTargets, currentTutorialPlacement);
+  }
+}
+
+window.addEventListener("resize", repositionTutorialDialog);
+window.addEventListener("scroll", repositionTutorialDialog, true);
 
 tutorialBackButton.addEventListener("click", () => {
   if (currentTutorialStep > 0) {
@@ -925,12 +1216,23 @@ warningSidebarButton.addEventListener("click", () => {
   }
 });
 
-editDailyLimitButton.addEventListener("click", () => {
-  dailyLimitForm.hidden = !dailyLimitForm.hidden;
-  if (!dailyLimitForm.hidden) {
-    dailyLimitInput.value = data.dailyLimit || "";
-    dailyLimitInput.focus();
+function openDailyLimitForm() {
+  dailyLimitForm.hidden = false;
+  dailyLimitInput.value = data.dailyLimit || "";
+  dailyLimitInput.focus();
+}
+
+editDailyLimitOverviewButton.addEventListener("click", () => {
+  if (dailyLimitForm.hidden) {
+    openDailyLimitForm();
+  } else {
+    dailyLimitForm.hidden = true;
   }
+});
+
+editDailyLimitButton.addEventListener("click", () => {
+  showPage("overview");
+  openDailyLimitForm();
 });
 
 dailyLimitForm.addEventListener("submit", (event) => {
@@ -949,7 +1251,24 @@ dailyLimitForm.addEventListener("submit", (event) => {
 editWeeklyLimitButton.addEventListener("click", () => {
   weeklyLimitForm.hidden = !weeklyLimitForm.hidden;
   if (!weeklyLimitForm.hidden) {
-    weeklyLimitInput.value = data.weeklyLimit || "";
+    if (data.weeklyLimit > 0) {
+      weeklyLimitInput.value = data.weeklyLimit;
+    } else if (data.budget > 0) {
+      const today = todayAsDateInputValue();
+      const daysLeftInMonth = new Date(
+        Number(today.slice(0, 4)),
+        Number(today.slice(5, 7)),
+        0
+      ).getDate() - Number(today.slice(8, 10)) + 1;
+      const reservedSavings = Math.min(data.plannedSavings, data.budget);
+      const leftForMonth = Math.max(
+        0,
+        data.budget - reservedSavings - spendingForCurrentMonth()
+      );
+      weeklyLimitInput.value = ((leftForMonth / Math.max(1, daysLeftInMonth)) * 7).toFixed(2);
+    } else {
+      weeklyLimitInput.value = "";
+    }
     weeklyLimitInput.focus();
   }
 });
@@ -983,7 +1302,30 @@ budgetForm.addEventListener("submit", (event) => {
   }
 
   data.budget = budget;
+  data.plannedSavings = Math.min(data.plannedSavings, budget);
   budgetForm.hidden = true;
+  render();
+});
+
+editPlannedSavingsButton.addEventListener("click", () => {
+  plannedSavingsForm.hidden = !plannedSavingsForm.hidden;
+  if (!plannedSavingsForm.hidden) {
+    plannedSavingsInput.max = String(data.budget);
+    plannedSavingsInput.value = data.plannedSavings || "";
+    plannedSavingsInput.focus();
+  }
+});
+
+plannedSavingsForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const savings = Number(plannedSavingsInput.value);
+
+  if (!Number.isFinite(savings) || savings < 0) {
+    return;
+  }
+
+  data.plannedSavings = Math.min(savings, data.budget);
+  plannedSavingsForm.hidden = true;
   render();
 });
 
@@ -997,27 +1339,44 @@ spendingForm.addEventListener("submit", (event) => {
     return;
   }
 
-  data.spending.push({
-    name,
-    amount,
-    type: typeInput.value,
-    date: dateInput.value
-  });
+  if (editingTransactionIndex !== null) {
+    const existingItem = data.spending[editingTransactionIndex];
+    if (!existingItem) {
+      cancelTransactionEdit();
+      return;
+    }
 
-  if (repeatInput.value !== "") {
-    data.recurringItems.push({
+    data.spending[editingTransactionIndex] = {
+      ...existingItem,
       name,
       amount,
       type: typeInput.value,
-      dayOfWeek: Number(repeatInput.value),
-      lastAddedDate: dateInput.value
+      date: dateInput.value
+    };
+  } else {
+    data.spending.push({
+      name,
+      amount,
+      type: typeInput.value,
+      date: dateInput.value
     });
+
+    if (repeatInput.value !== "") {
+      const frequency = REPEAT_FREQUENCIES.includes(repeatInput.value)
+        ? repeatInput.value
+        : "weekly";
+      data.recurringItems.push({
+        name,
+        amount,
+        type: typeInput.value,
+        frequency,
+        ...(frequency === "weekly" ? { dayOfWeek: Number(repeatInput.value) } : {}),
+        lastAddedDate: dateInput.value
+      });
+    }
   }
 
-  spendingForm.reset();
-  typeInput.value = "Want";
-  repeatInput.value = "";
-  dateInput.value = todayAsDateInputValue();
+  cancelTransactionEdit();
   itemInput.focus();
   render();
 });

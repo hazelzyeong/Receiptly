@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Receiptly</title>
+  <title>receiptly</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -11,14 +11,14 @@
   <aside class="sidebar" id="app-sidebar" aria-label="Main navigation">
     <div class="sidebar-brand">
       <span class="brand-mark" aria-hidden="true">R</span>
-      <span class="brand-name">Receiptly</span>
+      <span class="brand-name">receiptly</span>
       <button class="sidebar-toggle" id="sidebar-toggle" type="button" aria-label="Collapse sidebar" aria-expanded="true">‹</button>
     </div>
     <nav class="main-navigation" aria-label="Main">
       <button class="nav-link active" type="button" data-page-target="overview" aria-current="page"><span aria-hidden="true">⌂</span><span class="nav-label">Overview</span></button>
       <button class="nav-link" type="button" data-page-target="transactions"><span aria-hidden="true">↕</span><span class="nav-label">Transactions</span></button>
       <button class="nav-link" type="button" data-page-target="wishlist"><span aria-hidden="true">♡</span><span class="nav-label">Wishlist</span></button>
-      <button class="nav-link" type="button" data-page-target="recurring"><span aria-hidden="true">⟳</span><span class="nav-label">Recurring Payments</span></button>
+      <button class="nav-link" id="recurring-nav-link" type="button" data-page-target="recurring"><span aria-hidden="true">⟳</span><span class="nav-label">Recurring Payments</span></button>
       <button class="nav-link" type="button" data-page-target="settings"><span aria-hidden="true">⚙</span><span class="nav-label">Settings</span></button>
     </nav>
     <button class="warning-sidebar-button" id="warning-sidebar-button" type="button" aria-label="Open active budget warnings" hidden>
@@ -29,7 +29,10 @@
       </span>
     </button>
     <div class="sidebar-profile">
-      <span class="sidebar-avatar" id="sidebar-avatar" aria-hidden="true">Y</span>
+      <span class="sidebar-avatar" id="sidebar-avatar" aria-hidden="true">
+        <img class="sidebar-profile-picture" id="sidebar-profile-picture" alt="" hidden>
+        <span id="sidebar-avatar-initial">Y</span>
+      </span>
       <span class="sidebar-profile-name" id="sidebar-profile-name">You</span>
     </div>
   </aside>
@@ -65,7 +68,7 @@
 
   <dialog class="tutorial-dialog" id="tutorial-dialog" aria-labelledby="tutorial-title" aria-describedby="tutorial-instructions">
     <div class="tutorial-content">
-      <p class="tutorial-intro">Read these steps, then press Finish to try them out.</p>
+      <p class="tutorial-intro">Look for the glowing control, then press Next to continue.</p>
       <p class="eyebrow" id="tutorial-step-count"></p>
       <h2 id="tutorial-title"></h2>
       <p id="tutorial-instructions"></p>
@@ -110,6 +113,20 @@
             <button class="primary-button" type="submit">Set monthly budget</button>
           </div>
         </form>
+        <div class="planned-savings-row">
+          <div>
+            <span>Plan to save</span>
+            <strong id="planned-savings">$0.00</strong>
+          </div>
+          <button class="text-button" id="edit-planned-savings" type="button">Set amount</button>
+        </div>
+        <form id="planned-savings-form" class="budget-form" hidden>
+          <label for="planned-savings-input">Amount to leave untouched ($)</label>
+          <div class="input-row">
+            <input id="planned-savings-input" type="number" min="0" step="0.01" placeholder="20">
+            <button class="primary-button" type="submit">Save amount</button>
+          </div>
+        </form>
         <div class="budget-progress-labels">
           <span>Total budget <strong id="budget-total">$0.00</strong></span>
           <span>Spent <strong id="monthly-spent">$0.00</strong></span>
@@ -120,9 +137,22 @@
       </section>
 
       <div class="overview-stat-grid">
-        <article class="card compact-stat">
+        <article class="card compact-stat recommendation-stat">
           <span class="stat-icon blue-icon" aria-hidden="true">↘</span>
-          <div><p>Recommended per day</p><strong id="daily-allowance">$0.00</strong></div>
+          <div class="recommendation-content">
+            <p>Recommended per day</p>
+            <strong class="recommendation-value" id="daily-allowance">$0.00</strong>
+            <span class="recommendation-note">Money left after spending and savings, split across the days left this month.</span>
+            <span class="daily-limit-label" id="daily-limit-label"></span>
+            <button class="text-button weekly-limit-button" id="edit-daily-limit-overview" type="button">Set daily limit</button>
+            <form id="daily-limit-form" class="budget-form weekly-limit-form" hidden>
+              <label for="daily-limit-input">Daily spending limit ($)</label>
+              <div class="input-row">
+                <input id="daily-limit-input" type="number" min="0" step="0.01" placeholder="30">
+                <button class="primary-button" type="submit">Save limit</button>
+              </div>
+            </form>
+          </div>
         </article>
         <article class="card compact-stat">
           <span class="stat-icon peach-icon" aria-hidden="true">◷</span>
@@ -131,8 +161,10 @@
         <article class="card compact-stat">
           <span class="stat-icon mint-icon" aria-hidden="true">▤</span>
           <div class="weekly-limit-content">
-            <p>Spent this week</p>
-            <strong id="week-spent">$0.00</strong>
+            <p>Recommended per week</p>
+            <strong class="recommendation-value" id="weekly-allowance">$0.00</strong>
+            <span class="recommendation-note">The daily amount multiplied by 7.</span>
+            <p class="weekly-spent-label">Spent this week <strong id="week-spent">$0.00</strong></p>
             <span class="weekly-limit-label" id="weekly-limit-label">No weekly limit set.</span>
             <button class="text-button weekly-limit-button" id="edit-weekly-limit" type="button">Set weekly limit</button>
             <form id="weekly-limit-form" class="budget-form weekly-limit-form" hidden>
@@ -162,6 +194,7 @@
             <div class="budget-chart" id="budget-chart" role="img" aria-label="Set a monthly budget to see the breakdown"></div>
             <ul class="chart-legend">
               <li><span class="legend-swatch spent-swatch" aria-hidden="true"></span><div><strong>Spent</strong><span><span id="spent-value">$0.00</span> (<span id="spent-percent">—</span>)</span></div></li>
+              <li><span class="legend-swatch" style="background: var(--yellow);" aria-hidden="true"></span><div><strong>Plan to save</strong><span><span id="savings-value">$0.00</span> (<span id="savings-percent">—</span>)</span></div></li>
               <li><span class="legend-swatch remaining-swatch" aria-hidden="true"></span><div><strong>Remaining</strong><span><span id="remaining-value">$0.00</span> (<span id="remaining-percent">—</span>)</span></div></li>
             </ul>
           </div>
@@ -181,19 +214,16 @@
       <div class="page-intro-row"><div><p class="eyebrow">YOUR MONEY ACTIVITY</p><h2 id="transactions-page-title">Transactions</h2><p>Keep track of what you spend, one entry at a time.</p></div><button class="primary-button add-transaction-button" id="add-transaction-secondary" type="button">+ Add Transaction</button></div>
       <section class="card" aria-labelledby="spending-title">
         <div class="section-heading spending-heading"><h2 id="spending-title">Spending history</h2><button class="text-button" id="edit-daily-limit" type="button">Set daily limit</button></div>
-        <form id="daily-limit-form" class="budget-form" hidden>
-          <label for="daily-limit-input">Daily spending limit ($)</label>
-          <div class="input-row"><input id="daily-limit-input" type="number" min="0" step="0.01" placeholder="30"><button class="primary-button" type="submit">Save limit</button></div>
-        </form>
-        <p class="daily-limit-label" id="daily-limit-label"></p>
+        <p class="transaction-edit-status" id="transaction-edit-status" role="status" hidden></p>
         <form id="spending-form" class="spending-form">
           <div class="field"><label for="item-input">Item</label><input id="item-input" type="text" maxlength="40" placeholder="Bubble tea" required></div>
           <div class="field amount-field"><label for="amount-input">Amount ($)</label><input id="amount-input" type="number" min="0.01" step="0.01" placeholder="4.25" required></div>
           <div class="field"><label for="type-input">Type</label><select id="type-input"><option value="Want">Want</option><option value="Need">Need</option></select></div>
           <div class="field date-field"><label for="date-input">Date</label><input id="date-input" type="date" required></div>
           <button class="add-button" type="submit" aria-label="Add transaction">+</button>
-          <div class="field repeat-field"><label for="repeat-input">Repeat weekly</label><select id="repeat-input"><option value="">Does not repeat</option><option value="0">Every Sunday</option><option value="1">Every Monday</option><option value="2">Every Tuesday</option><option value="3">Every Wednesday</option><option value="4">Every Thursday</option><option value="5">Every Friday</option><option value="6">Every Saturday</option></select></div>
+          <div class="field repeat-field"><label id="repeat-label" for="repeat-input">Repeat</label><select id="repeat-input"><option value="">Does not repeat</option><optgroup label="Repeat pattern"><option value="daily">Every day</option><option value="weekdays">Every weekday</option><option value="weekends">Every weekend</option></optgroup><optgroup label="Repeat weekly"><option value="0">Every Sunday</option><option value="1">Every Monday</option><option value="2">Every Tuesday</option><option value="3">Every Wednesday</option><option value="4">Every Thursday</option><option value="5">Every Friday</option><option value="6">Every Saturday</option></optgroup></select></div>
         </form>
+        <button class="text-button cancel-transaction-edit" id="cancel-transaction-edit" type="button" hidden>Cancel edit</button>
         <div class="table-wrap"><table><thead><tr><th scope="col">Item &amp; amount</th><th scope="col">Type</th></tr></thead><tbody id="spending-list"><tr class="empty-row"><td colspan="2">No spending added yet.</td></tr></tbody></table></div>
       </section>
     </section>
@@ -201,12 +231,12 @@
 
     <section class="page-view" id="page-wishlist" data-page="wishlist" aria-labelledby="wishlist-title" hidden>
       <div class="page-intro-row"><div><p class="eyebrow">SAVE IT FOR LATER</p><h2 id="wishlist-title">Wishlist</h2><p>Keep the things you want in one place before deciding to buy.</p></div></div>
-      <section class="card"><form id="wishlist-form" class="wishlist-form"><div class="field"><label for="wishlist-item-input">Item</label><input id="wishlist-item-input" type="text" maxlength="50" placeholder="A new book" required></div><div class="field"><label for="wishlist-cost-input">Estimated cost ($)</label><input id="wishlist-cost-input" type="number" min="0" step="0.01" placeholder="12.00"></div><button class="primary-button" type="submit">Add to wishlist</button></form><ul class="wishlist-list" id="wishlist-list"></ul></section>
+      <section class="card"><form id="wishlist-form" class="wishlist-form"><div class="field"><label for="wishlist-item-input">Item</label><input id="wishlist-item-input" type="text" maxlength="50" placeholder="A new book" required></div><div class="field"><label for="wishlist-cost-input">Estimated cost ($)</label><input id="wishlist-cost-input" type="number" min="0" step="0.01" placeholder="12.00"></div><button class="primary-button" id="wishlist-add-button" type="submit">Add to wishlist</button></form><ul class="wishlist-list" id="wishlist-list"></ul></section>
     </section>
 
     <section class="page-view" id="page-recurring" data-page="recurring" aria-labelledby="recurring-page-title" hidden>
-      <div class="page-intro-row"><div><p class="eyebrow">PLAN AHEAD</p><h2 id="recurring-page-title">Recurring Payments</h2><p>Weekly repeats are added automatically when you open Receiptly.</p></div></div>
-      <section class="card"><section class="recurring-section recurring-page-list" id="recurring-section" aria-labelledby="recurring-title" hidden><h3 id="recurring-title">Weekly repeats</h3><ul class="recurring-list" id="recurring-list"></ul><p class="helper-text">Stop a repeat to prevent future entries.</p></section><p class="empty-message" id="recurring-empty">You don't have any weekly repeats yet. Add one from Transactions.</p></section>
+      <div class="page-intro-row"><div><p class="eyebrow">PLAN AHEAD</p><h2 id="recurring-page-title">Recurring Payments</h2><p>Repeats are added automatically when you open receiptly.</p></div></div>
+      <section class="card"><section class="recurring-section recurring-page-list" id="recurring-section" aria-labelledby="recurring-title" hidden><h3 id="recurring-title">Repeating payments</h3><ul class="recurring-list" id="recurring-list"></ul><p class="helper-text">Stop a repeat to prevent future entries.</p></section><p class="empty-message" id="recurring-empty">You don't have any repeating payments yet. Add one from Transactions.</p></section>
     </section>
 
     <section class="page-view" id="page-settings" data-page="settings" aria-labelledby="settings-title" hidden>
