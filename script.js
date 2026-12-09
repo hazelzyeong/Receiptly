@@ -268,6 +268,18 @@ function clampPercent(value) {
   return Math.max(0, Math.min(100, value));
 }
 
+function formatChartPercent(value) {
+  if (value > 0 && value < 0.01) {
+    return "<0.01%";
+  }
+
+  if (value > 0 && value < 1) {
+    return `${value.toFixed(2)}%`;
+  }
+
+  return `${Math.round(value)}%`;
+}
+
 function todayAsDateInputValue() {
   const today = new Date();
   const localDate = new Date(today.getTime() - today.getTimezoneOffset() * 60000);
@@ -706,15 +718,15 @@ function renderBudgetChart(spent, savings, left) {
   budgetChart.setAttribute(
     "aria-label",
     hasBudget
-      ? `Monthly budget breakdown: spent ${money(spent)}, ${Math.round(spentSlicePercent)}%; planned to save ${money(savings)}, ${Math.round(savingsSlicePercent)}%; remaining ${money(left)}, ${Math.round(remainingSlicePercent)}%.`
+      ? `Monthly budget breakdown: spent ${money(spent)}, ${formatChartPercent(spentSlicePercent)}; planned to save ${money(savings)}, ${formatChartPercent(savingsSlicePercent)}; remaining ${money(left)}, ${formatChartPercent(remainingSlicePercent)}.`
       : "Set a monthly budget to see the breakdown."
   );
   spentValue.textContent = money(spent);
   savingsValue.textContent = money(savings);
   remainingValue.textContent = money(left);
-  spentPercent.textContent = hasBudget ? `${Math.round(spentSlicePercent)}%` : "—";
-  savingsPercent.textContent = hasBudget ? `${Math.round(savingsSlicePercent)}%` : "—";
-  remainingPercent.textContent = hasBudget ? `${Math.round(remainingSlicePercent)}%` : "—";
+  spentPercent.textContent = hasBudget ? formatChartPercent(spentSlicePercent) : "—";
+  savingsPercent.textContent = hasBudget ? formatChartPercent(savingsSlicePercent) : "—";
+  remainingPercent.textContent = hasBudget ? formatChartPercent(remainingSlicePercent) : "—";
   chartMessage.textContent = hasBudget ? "" : "Set a monthly budget to see percentages.";
 }
 
