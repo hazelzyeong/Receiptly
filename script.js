@@ -1,6 +1,5 @@
 const STORAGE_KEY = "receiptly-budget-data";
 const TUTORIAL_STORAGE_KEY = "receiptly-tutorial-completed-v2";
-const MAX_PROFILE_PICTURE_SIZE = 1024 * 1024;
 const BACKGROUND_DESIGNS = ["soft-blue", "sunset", "lavender", "mint"];
 const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const REPEAT_FREQUENCIES = ["daily", "weekdays", "weekends"];
@@ -1442,11 +1441,6 @@ profileForm.addEventListener("submit", async (event) => {
 
   if (file && !file.type.startsWith("image/")) {
     profileMessage.textContent = "Please choose an image file.";
-    return;
-  }
-
-  if (file && file.size > MAX_PROFILE_PICTURE_SIZE) {
-    profileMessage.textContent = "That image is too large. Choose one smaller than 1 MB.";
     return;
   }
 
