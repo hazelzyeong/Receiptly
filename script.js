@@ -723,9 +723,30 @@ function renderDailyLimit() {
   const isSet = data.dailyLimit > 0;
   editDailyLimitButton.textContent = isSet ? "Edit daily limit" : "Set daily limit";
   editDailyLimitOverviewButton.textContent = isSet ? "Edit daily limit" : "Set daily limit";
+  const suggestedDailyLimit = getRecommendedDailyLimit();
+  dailyLimitInput.placeholder = suggestedDailyLimit > 0 ? suggestedDailyLimit.toFixed(2) : "0";
   dailyLimitLabel.textContent = isSet
     ? `Daily spending limit: ${money(data.dailyLimit)}`
     : "No daily spending limit set.";
+}
+
+function getRecommendedDailyLimit() {
+  if (data.budget <= 0) {
+    return 0;
+  }
+
+  const today = todayAsDateInputValue();
+  const daysLeftInMonth = new Date(
+    Number(today.slice(0, 4)),
+    Number(today.slice(5, 7)),
+    0
+  ).getDate() - Number(today.slice(8, 10)) + 1;
+  const reservedSavings = Math.min(data.plannedSavings, data.budget);
+  const leftForMonth = Math.max(
+    0,
+    data.budget - reservedSavings - spendingForCurrentMonth()
+  );
+  return leftForMonth / Math.max(1, daysLeftInMonth);
 }
 
 function updateWarningPopup(monthlySpent) {
@@ -1218,7 +1239,12 @@ warningSidebarButton.addEventListener("click", () => {
 
 function openDailyLimitForm() {
   dailyLimitForm.hidden = false;
-  dailyLimitInput.value = data.dailyLimit || "";
+  if (data.dailyLimit > 0) {
+    dailyLimitInput.value = data.dailyLimit;
+  } else {
+    const suggestedDailyLimit = getRecommendedDailyLimit();
+    dailyLimitInput.value = suggestedDailyLimit > 0 ? suggestedDailyLimit.toFixed(2) : "";
+  }
   dailyLimitInput.focus();
 }
 
